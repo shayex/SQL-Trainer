@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { EXERCISE_BY_ID } from '../shared/content/index.ts'
+import { resolveCompletion } from '../shared/content/index.ts'
 import { BADGES, computeStats, currentStreak, earnedBadges, EMPTY_PROGRESS, levelFor, mergeProgress, parseProgress, type Badge, type Completion, type Progress, type Stats } from '../shared/progress.ts'
 import { api, ApiError, type Session } from './api.ts'
 import { readJson, writeJson } from './storage.ts'
@@ -34,7 +34,7 @@ interface Game {
   badges: Set<string>
   /** Des réussites n'ont pas encore atteint le serveur. */
   unsaved: boolean
-  complete: (exerciseId: string, flags: Pick<Completion, 'firstTry' | 'hint' | 'solution'>) => Reward
+  complete: (completionId: string, flags: Pick<Completion, 'firstTry' | 'hint' | 'solution'>) => Reward
   signIn: (mode: 'login' | 'register', username: string, password: string) => Promise<void>
   signOut: () => Promise<void>
 }
@@ -125,12 +125,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [unsaved, push])
 
   const complete = useCallback<Game['complete']>(
-    (exerciseId, flags) => {
+    (completionId, flags) => {
       const { owner, progress: before } = current.current
       const day = today()
-      const isNew = EXERCISE_BY_ID.has(exerciseId) && !before.completions.some((c) => c.id === exerciseId)
+      const entry = resolveCompletion(completionId)
+      const isNew = entry !== null && !before.completions.some((c) => c.id === completionId)
       const addition: Progress = {
-        completions: isNew ? [{ id: exerciseId, at: new Date().toISOString(), day, ...flags }] : [],
+        completions: isNew ? [{ id: completionId, at: new Date().toISOString(), day: entry.day ?? day, ...flags }] : [],
         days: [day],
       }
       const after = mergeProgress(before, addition)

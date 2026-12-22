@@ -6,9 +6,9 @@ import { EditorView, keymap, placeholder } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { minimalSetup } from 'codemirror'
 import { useEffect, useRef } from 'react'
-import { TABLES } from '../../shared/content/database.ts'
+import type { TableInfo } from '../../shared/content/database.ts'
 
-const schema = Object.fromEntries(TABLES.map((table) => [table.name, table.columns.map((column) => column.name)]))
+const schemaOf = (tables: TableInfo[]) => Object.fromEntries(tables.map((table) => [table.name, table.columns.map((column) => column.name)]))
 
 const highlight = HighlightStyle.define([
   { tag: tags.keyword, color: 'var(--code-keyword)', fontWeight: '600' },
@@ -18,13 +18,15 @@ const highlight = HighlightStyle.define([
 ])
 
 interface Props {
+  /** Tables proposées par l'autocomplétion. Lues à l'ouverture de l'éditeur. */
+  tables: TableInfo[]
   value: string
   onChange: (value: string) => void
   /** Ctrl+Entrée ou Cmd+Entrée. */
   onRun: () => void
 }
 
-export function Editor({ value, onChange, onRun }: Props) {
+export function Editor({ tables, value, onChange, onRun }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const handlers = useRef({ onChange, onRun })
@@ -48,7 +50,7 @@ export function Editor({ value, onChange, onRun }: Props) {
           ),
           minimalSetup,
           syntaxHighlighting(highlight),
-          sql({ dialect: SQLite, schema, upperCaseKeywords: true }),
+          sql({ dialect: SQLite, schema: schemaOf(tables), upperCaseKeywords: true }),
           autocompletion({ icons: false, defaultKeymap: false }),
           placeholder('Écris ta requête ici…'),
           EditorView.lineWrapping,
@@ -61,7 +63,7 @@ export function Editor({ value, onChange, onRun }: Props) {
     })
     view.current = editor
     return () => editor.destroy()
-    // La valeur initiale suffit : l'effet suivant répercute les changements venus de l'extérieur.
+    // Les valeurs initiales suffisent : l'effet suivant répercute les changements venus de l'extérieur.
   }, [])
 
   useEffect(() => {

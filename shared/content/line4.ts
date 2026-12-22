@@ -57,6 +57,7 @@ export const line4: Line = {
         "`GROUP BY` répartit les lignes en groupes, comme des passagers dans des wagons, puis calcule un agrégat **par groupe**.",
         { sql: 'SELECT type, COUNT(*) AS nombre\nFROM trains\nGROUP BY type;' },
         "Le résultat contient une ligne par valeur de `type`.",
+        { animation: 'group-by' },
         { h: 'La règle à retenir' },
         "Dans le `SELECT`, chaque colonne doit être soit dans le `GROUP BY`, soit à l'intérieur d'un agrégat. Sinon, laquelle des valeurs du groupe faudrait-il afficher ?",
         { sql: 'SELECT region, COUNT(*) AS nb_gares, SUM(quais) AS total_quais\nFROM gares\nGROUP BY region\nORDER BY total_quais DESC;' },
@@ -97,6 +98,7 @@ export const line4: Line = {
       course: [
         "`WHERE` filtre les lignes **avant** le regroupement. Pour filtrer sur un agrégat, il faut attendre que les groupes existent : c'est le rôle de `HAVING`.",
         { sql: 'SELECT region, COUNT(*) AS nb_gares\nFROM gares\nGROUP BY region\nHAVING COUNT(*) >= 2;' },
+        { animation: 'having' },
         { h: 'Les deux ensemble' },
         "On peut utiliser les deux dans une même requête. Ici, on ne garde que les gares de plus de 5 quais, puis les régions qui en ont encore au moins deux.",
         { sql: 'SELECT region, COUNT(*) AS nb_gares\nFROM gares\nWHERE quais > 5\nGROUP BY region\nHAVING COUNT(*) >= 2;' },

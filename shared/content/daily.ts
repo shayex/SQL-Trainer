@@ -1,0 +1,136 @@
+import type { Exercise } from './types.ts'
+
+/** Les « trains du jour » : un défi par jour, à tour de rôle. Titres de 16 caractères au plus, pour le tableau. */
+export const DAILY: Exercise[] = [
+  {
+    id: 'jour-plein-tarif', title: 'Plein tarif', difficulty: 1,
+    prompt: 'Affiche le `prenom` et le `nom` des voyageurs sans `carte` qui ont plus de 45 ans.',
+    hint: '`carte IS NULL`, puis une seconde condition avec `AND`.',
+    solution: 'SELECT prenom, nom\nFROM voyageurs\nWHERE carte IS NULL AND age > 45;',
+  },
+  {
+    id: 'jour-aller-retour', title: 'Aller-retour', difficulty: 3,
+    prompt: 'Trouve les trajets qui forment un aller-retour le **même jour** : le second part de l’arrivée du premier et revient à son départ. Affiche l’`id` des deux trajets, le plus petit d’abord, chaque paire une seule fois.',
+    hint: 'Joins `trajets` à elle-même, et ajoute `a.id < b.id` pour ne pas compter chaque paire deux fois.',
+    solution: 'SELECT a.id, b.id AS retour\nFROM trajets AS a\nJOIN trajets AS b\n  ON b.depart_id = a.arrivee_id\n  AND b.arrivee_id = a.depart_id\n  AND b.jour = a.jour\nWHERE a.id < b.id;',
+  },
+  {
+    id: 'jour-noms-longs', title: 'Noms à rallonge', difficulty: 1,
+    prompt: 'Affiche le `nom` des voyageurs dont le nom compte plus de 7 caractères.',
+    hint: '`LENGTH(nom)` donne le nombre de caractères.',
+    solution: 'SELECT nom\nFROM voyageurs\nWHERE LENGTH(nom) > 7;',
+  },
+  {
+    id: 'jour-recette', title: 'Recette du jour', difficulty: 2,
+    prompt: 'Pour chaque `jour` de circulation, affiche le total des ventes de billets, arrondi à 2 décimales, dans l’ordre chronologique.',
+    hint: 'Le jour est dans `trajets`, le prix dans `billets`.',
+    solution: 'SELECT t.jour, ROUND(SUM(b.prix), 2) AS recette\nFROM billets AS b\nJOIN trajets AS t ON t.id = b.trajet_id\nGROUP BY t.jour\nORDER BY t.jour;',
+    ordered: true,
+  },
+  {
+    id: 'jour-grandes-gares', title: 'Grandes gares', difficulty: 2,
+    prompt: 'Affiche le `nom` et le nombre de `quais` des gares qui ont plus de quais que la moyenne.',
+    hint: 'La moyenne se calcule dans une sous-requête : `(SELECT AVG(quais) FROM gares)`.',
+    solution: 'SELECT nom, quais\nFROM gares\nWHERE quais > (SELECT AVG(quais) FROM gares);',
+  },
+  {
+    id: 'jour-express', title: 'Longs et rapides', difficulty: 1,
+    prompt: 'Affiche l’`id` des trajets de plus de 300 km qui durent moins de 150 minutes.',
+    hint: 'Deux comparaisons reliées par `AND`.',
+    solution: 'SELECT id\nFROM trajets\nWHERE distance_km > 300 AND duree_min < 150;',
+  },
+  {
+    id: 'jour-satisfaction', title: 'Satisfaction', difficulty: 3,
+    prompt: 'Affiche le `nom` de chaque train et la moyenne des notes de ses billets, arrondie à 1 décimale. Ignore les trains sans aucune note.',
+    hint: 'Il faut trois tables : `billets`, `trajets` et `trains`. Écarte les notes `NULL` avant de grouper.',
+    solution: 'SELECT tr.nom, ROUND(AVG(b.note), 1) AS moyenne\nFROM billets AS b\nJOIN trajets AS t ON t.id = b.trajet_id\nJOIN trains AS tr ON tr.id = t.train_id\nWHERE b.note IS NOT NULL\nGROUP BY tr.id, tr.nom;',
+  },
+  {
+    id: 'jour-initiales', title: 'Initiales', difficulty: 2,
+    prompt: 'Affiche le `prenom` de chaque voyageur et ses initiales, au format `A.B.` pour Amina Benali.',
+    hint: '`SUBSTR(prenom, 1, 1)` donne la première lettre. Colle les morceaux avec `||`.',
+    solution: "SELECT prenom, SUBSTR(prenom, 1, 1) || '.' || SUBSTR(nom, 1, 1) || '.' AS initiales\nFROM voyageurs;",
+  },
+  {
+    id: 'jour-collegues', title: 'Les collègues', difficulty: 2,
+    prompt: 'Affiche le `prenom` des collègues de Nadia, c’est-à-dire du personnel de la même gare, sans Nadia elle-même.',
+    hint: 'Trouve d’abord sa gare : `(SELECT gare_id FROM personnel WHERE prenom = \'Nadia\')`.',
+    solution: "SELECT prenom\nFROM personnel\nWHERE gare_id = (SELECT gare_id FROM personnel WHERE prenom = 'Nadia')\n  AND prenom <> 'Nadia';",
+  },
+  {
+    id: 'jour-panier', title: 'Panier moyen', difficulty: 3,
+    prompt: 'Pour chaque type de `carte`, affiche le prix moyen des billets achetés, arrondi à 2 décimales. Les voyageurs sans carte forment le groupe `Aucune`.',
+    hint: "`COALESCE(v.carte, 'Aucune')` dans le `SELECT` et dans le `GROUP BY`.",
+    solution: "SELECT COALESCE(v.carte, 'Aucune') AS type_carte, ROUND(AVG(b.prix), 2) AS prix_moyen\nFROM billets AS b\nJOIN voyageurs AS v ON v.id = b.voyageur_id\nGROUP BY COALESCE(v.carte, 'Aucune');",
+  },
+  {
+    id: 'jour-soir', title: 'Départs du soir', difficulty: 1,
+    prompt: 'Affiche l’`heure` et l’`id` des trajets qui partent à partir de `18:00`, triés par `heure`.',
+    hint: "Les heures sont du texte bien formé : `heure >= '18:00'` fonctionne.",
+    solution: "SELECT heure, id\nFROM trajets\nWHERE heure >= '18:00'\nORDER BY heure;",
+    ordered: true,
+  },
+  {
+    id: 'jour-ecart-paie', title: 'Écart de paie', difficulty: 3,
+    prompt: 'Pour chaque salarié qui a un chef, affiche son `prenom` et la différence entre le salaire de son chef et le sien.',
+    hint: 'Joins `personnel` à elle-même avec `c.id = p.chef_id`.',
+    solution: 'SELECT p.prenom, c.salaire - p.salaire AS ecart\nFROM personnel AS p\nJOIN personnel AS c ON c.id = p.chef_id;',
+  },
+  {
+    id: 'jour-doublons', title: 'Villes doubles', difficulty: 2,
+    prompt: 'Affiche les villes qui ont **au moins deux** gares, avec leur nombre de gares.',
+    hint: 'Groupe par `ville`, puis filtre les groupes avec `HAVING`.',
+    solution: 'SELECT ville, COUNT(*) AS nb_gares\nFROM gares\nGROUP BY ville\nHAVING COUNT(*) >= 2;',
+  },
+  {
+    id: 'jour-billets-or', title: 'Billets en or', difficulty: 1,
+    prompt: 'Affiche l’`id` et le `prix` des 5 billets les plus chers, du plus cher au moins cher.',
+    hint: '`ORDER BY prix DESC`, puis `LIMIT`.',
+    solution: 'SELECT id, prix\nFROM billets\nORDER BY prix DESC\nLIMIT 5;',
+    ordered: true,
+  },
+  {
+    id: 'jour-gare-fantome', title: 'Gare fantôme', difficulty: 3,
+    prompt: 'Affiche le `nom` des gares où aucun trajet ne part **ni** n’arrive.',
+    hint: 'Avec `NOT EXISTS`, cherche un trajet dont le départ **ou** l’arrivée est cette gare.',
+    solution: 'SELECT nom\nFROM gares AS g\nWHERE NOT EXISTS (\n  SELECT 1 FROM trajets AS t\n  WHERE t.depart_id = g.id OR t.arrivee_id = g.id\n);',
+  },
+  {
+    id: 'jour-fideles', title: 'Les fidèles', difficulty: 2,
+    prompt: 'Affiche le `prenom` et le nombre de billets des voyageurs qui en ont acheté **au moins 6**.',
+    hint: 'Une jointure, un `GROUP BY` et un `HAVING`.',
+    solution: 'SELECT v.prenom, COUNT(*) AS nb_billets\nFROM voyageurs AS v\nJOIN billets AS b ON b.voyageur_id = v.id\nGROUP BY v.id, v.prenom\nHAVING COUNT(*) >= 6;',
+  },
+  {
+    id: 'jour-notes', title: 'Livre d’or', difficulty: 2,
+    prompt: 'Affiche chaque `note` donnée et le nombre de billets qui l’ont reçue, de la meilleure à la moins bonne. Ignore les billets sans note.',
+    hint: 'Filtre avec `note IS NOT NULL` avant de grouper.',
+    solution: 'SELECT note, COUNT(*) AS nombre\nFROM billets\nWHERE note IS NOT NULL\nGROUP BY note\nORDER BY note DESC;',
+    ordered: true,
+  },
+  {
+    id: 'jour-kilometres', title: 'Au kilomètre', difficulty: 3,
+    prompt: 'Pour chaque `jour`, affiche la distance totale parcourue **depuis le début de la semaine**, ce jour compris, dans l’ordre chronologique.',
+    hint: 'Calcule le total de chaque jour dans une CTE, puis fais `SUM(…) OVER (ORDER BY jour)`.',
+    solution: 'WITH par_jour AS (\n  SELECT jour, SUM(distance_km) AS km\n  FROM trajets\n  GROUP BY jour\n)\nSELECT jour, SUM(km) OVER (ORDER BY jour) AS cumul_km\nFROM par_jour\nORDER BY jour;',
+    ordered: true,
+  },
+  {
+    id: 'jour-mi-tarif', title: 'Demi-tarif', difficulty: 2,
+    prompt: 'On offre 50 % aux porteurs de la carte `Jeune`. Affiche l’`id` de leurs billets et le nouveau prix, arrondi à 2 décimales.',
+    hint: 'Joins `voyageurs` pour connaître la carte, puis divise le prix par 2.',
+    solution: "SELECT b.id, ROUND(b.prix / 2, 2) AS nouveau_prix\nFROM billets AS b\nJOIN voyageurs AS v ON v.id = b.voyageur_id\nWHERE v.carte = 'Jeune';",
+  },
+  {
+    id: 'jour-derniers-nes', title: 'Derniers nés', difficulty: 3,
+    prompt: 'Affiche le `type` et le `nom` du train le plus récent de chaque type, selon `mise_en_service`.',
+    hint: 'Numérote par type avec `ROW_NUMBER() OVER (PARTITION BY type ORDER BY mise_en_service DESC)`.',
+    solution: 'WITH classement AS (\n  SELECT type, nom,\n    ROW_NUMBER() OVER (PARTITION BY type ORDER BY mise_en_service DESC) AS rang\n  FROM trains\n)\nSELECT type, nom\nFROM classement\nWHERE rang = 1;',
+  },
+  {
+    id: 'jour-parts', title: 'Parts de places', difficulty: 3,
+    prompt: 'Pour chaque `type` de train, affiche la part des places du réseau qu’il représente, en pourcentage arrondi à 1 décimale.',
+    hint: 'Divise `SUM(places) * 100.0` par le total, calculé dans une sous-requête.',
+    solution: 'SELECT type, ROUND(SUM(places) * 100.0 / (SELECT SUM(places) FROM trains), 1) AS part\nFROM trains\nGROUP BY type;',
+  },
+]

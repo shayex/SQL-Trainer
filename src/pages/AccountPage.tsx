@@ -4,7 +4,7 @@ import { go } from '../router.ts'
 
 export function AccountPage() {
   const { account, username, stats, signIn, signOut } = useGame()
-  const [mode, setMode] = useState<'login' | 'register'>(stats.done.size > 0 ? 'register' : 'login')
+  const [mode, setMode] = useState<'login' | 'register'>(stats.xp > 0 ? 'register' : 'login')
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')

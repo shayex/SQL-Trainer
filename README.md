@@ -52,6 +52,14 @@ Avec la source « Deploy from a branch », la page reste blanche : Pages publie 
 - `server/` : les comptes et la sauvegarde (Express et le SQLite intégré à Node)
 - `tests/` : `npm test`
 
+## Défis et aides
+
+- **Train du jour** (`daily.ts`) : un défi par date, le même pour tous, à tour de rôle dans la liste. Il compte double. Ajoute les nouveaux défis à la fin, avec un titre de 16 caractères au plus.
+- **Atelier** (`workshop.ts`) : des requêtes en panne. `starter` contient la requête cassée.
+- **Enquête** (`investigation.ts`) : une histoire en six indices, avec sa propre base.
+- **Aide-mémoire** (`memo.ts`) : la page Mémo et l'onglet du même nom dans chaque exercice.
+- **Requêtes animées** (`shared/animations.ts`) : à placer dans un cours avec `{ animation: 'where' }`.
+
 ## Ajouter un exercice
 
 Ajoute un objet dans `exercises` d'une leçon de `shared/content/line*.ts`, puis lance `npm test`. Les tests vérifient que la solution fonctionne, que son résultat ne dépend pas d'un ordre arbitraire et qu'une réponse écrite en dur est refusée.

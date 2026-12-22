@@ -1,9 +1,9 @@
 import initSqlJs from 'sql.js'
 import wasmUrl from 'sql.js/dist/sql-wasm-browser.wasm?url'
-import { EXERCISE_BY_ID } from '../../shared/content/index.ts'
+import { CATALOG, type World } from '../../shared/content/index.ts'
 import { Engine, type CheckReply, type RunReply } from '../../shared/engine.ts'
 
-export type Job = { type: 'run' | 'sandbox'; sql: string } | { type: 'reset' } | { type: 'check'; sql: string; exerciseId: string }
+export type Job = { type: 'run'; sql: string; world?: World } | { type: 'sandbox'; sql: string } | { type: 'reset' } | { type: 'check'; sql: string; exerciseId: string }
 export type JobReply = RunReply | CheckReply | null
 export type WorkerMessage = { ready: boolean } | { id: number; reply: JobReply } | { id: number; failure: string }
 
@@ -21,14 +21,14 @@ engine.then(
 function handle(engine: Engine, job: Job): JobReply {
   switch (job.type) {
     case 'run':
-      return engine.run(job.sql)
+      return engine.run(job.sql, job.world)
     case 'sandbox':
       return engine.runSandbox(job.sql)
     case 'reset':
       engine.resetSandbox()
       return null
     case 'check':
-      return engine.check(job.sql, EXERCISE_BY_ID.get(job.exerciseId)!.exercise)
+      return engine.check(job.sql, CATALOG.get(job.exerciseId)!)
   }
 }
 

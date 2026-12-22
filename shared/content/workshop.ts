@@ -1,0 +1,90 @@
+import type { Exercise } from './types.ts'
+
+/** L'atelier : des requêtes en panne. `starter` est la requête cassée, l'énoncé dit ce qu'elle devrait faire. */
+export const WORKSHOP: Exercise[] = [
+  {
+    id: 'atelier-virgule', title: 'La virgule de trop', difficulty: 1,
+    prompt: 'Cette requête devrait afficher le `prenom` et le `nom` des voyageurs. Elle refuse de démarrer.',
+    starter: 'SELECT prenom, nom,\nFROM voyageurs;',
+    hint: 'Une virgule annonce toujours une autre colonne.',
+    solution: 'SELECT prenom, nom\nFROM voyageurs;',
+  },
+  {
+    id: 'atelier-apostrophes', title: 'Un texte tout nu', difficulty: 1,
+    prompt: 'Cette requête devrait afficher le `nom` des trains de type `TGV`. SQLite cherche une colonne qui n’existe pas.',
+    starter: 'SELECT nom\nFROM trains\nWHERE type = TGV;',
+    hint: 'Sans apostrophes, un mot est pris pour un nom de colonne.',
+    solution: "SELECT nom\nFROM trains\nWHERE type = 'TGV';",
+  },
+  {
+    id: 'atelier-null', title: 'Rien n’est égal à rien', difficulty: 1,
+    prompt: 'Cette requête devrait afficher l’`id` des trajets pas encore arrivés. Elle s’exécute, mais ne trouve personne.',
+    starter: 'SELECT id\nFROM trajets\nWHERE retard_min = NULL;',
+    hint: '`NULL` ne se compare pas avec `=`.',
+    solution: 'SELECT id\nFROM trajets\nWHERE retard_min IS NULL;',
+  },
+  {
+    id: 'atelier-ordre', title: 'Wagons dans le désordre', difficulty: 1,
+    prompt: 'Cette requête devrait afficher le `nom` et les `quais` des gares de plus de 10 quais, de la plus grande à la plus petite.',
+    starter: 'SELECT nom, quais\nFROM gares\nORDER BY quais DESC\nWHERE quais > 10;',
+    hint: 'On filtre d’abord, on trie ensuite.',
+    solution: 'SELECT nom, quais\nFROM gares\nWHERE quais > 10\nORDER BY quais DESC;',
+    ordered: true,
+  },
+  {
+    id: 'atelier-parentheses', title: 'Priorité mal réglée', difficulty: 2,
+    prompt: 'Cette requête devrait afficher le `prenom` et l’`age` des moins de 40 ans qui habitent Lyon ou Paris. Un Lyonnais trop âgé s’est glissé dans le résultat.',
+    starter: "SELECT prenom, age\nFROM voyageurs\nWHERE ville = 'Lyon' OR ville = 'Paris' AND age < 40;",
+    hint: '`AND` passe avant `OR`. Des parenthèses changent la priorité.',
+    solution: "SELECT prenom, age\nFROM voyageurs\nWHERE (ville = 'Lyon' OR ville = 'Paris') AND age < 40;",
+  },
+  {
+    id: 'atelier-having', title: 'Le filtre trop pressé', difficulty: 2,
+    prompt: 'Cette requête devrait afficher les régions qui ont au moins 2 gares, avec leur nombre de gares.',
+    starter: 'SELECT region, COUNT(*) AS nb_gares\nFROM gares\nWHERE COUNT(*) >= 2\nGROUP BY region;',
+    hint: '`WHERE` agit avant que les groupes existent.',
+    solution: 'SELECT region, COUNT(*) AS nb_gares\nFROM gares\nGROUP BY region\nHAVING COUNT(*) >= 2;',
+  },
+  {
+    id: 'atelier-ambigu', title: 'Quel id ?', difficulty: 2,
+    prompt: 'Cette requête devrait afficher l’`id` de chaque trajet et le `nom` de son train.',
+    starter: 'SELECT id, nom\nFROM trajets\nJOIN trains ON trains.id = trajets.train_id;',
+    hint: 'Les deux tables ont une colonne `id`. Précise laquelle tu veux.',
+    solution: 'SELECT trajets.id, nom\nFROM trajets\nJOIN trains ON trains.id = trajets.train_id;',
+  },
+  {
+    id: 'atelier-division', title: 'Les minutes envolées', difficulty: 2,
+    prompt: 'Cette requête devrait afficher l’`id` et la durée en heures de chaque trajet, **avec** les décimales. Tout est arrondi à l’heure du dessous.',
+    starter: 'SELECT id, duree_min / 60 AS heures\nFROM trajets;',
+    hint: 'Entre deux entiers, la division est entière.',
+    solution: 'SELECT id, duree_min / 60.0 AS heures\nFROM trajets;',
+  },
+  {
+    id: 'atelier-attelage', title: 'Mauvais attelage', difficulty: 2,
+    prompt: 'Cette requête devrait afficher l’`id` de chaque billet et le `prenom` de son acheteur. Elle renvoie trop peu de lignes, et de mauvais noms.',
+    starter: 'SELECT b.id, v.prenom\nFROM billets AS b\nJOIN voyageurs AS v ON v.id = b.id;',
+    hint: 'Quelle colonne de `billets` contient le numéro du voyageur ?',
+    solution: 'SELECT b.id, v.prenom\nFROM billets AS b\nJOIN voyageurs AS v ON v.id = b.voyageur_id;',
+  },
+  {
+    id: 'atelier-zero', title: 'Un trajet imaginaire', difficulty: 3,
+    prompt: 'Cette requête devrait afficher le `nom` de chaque train et son nombre de trajets. Le Vagabond n’a jamais roulé, il devrait donc avoir 0.',
+    starter: 'SELECT tr.nom, COUNT(*) AS nb_trajets\nFROM trains AS tr\nLEFT JOIN trajets AS t ON t.train_id = tr.id\nGROUP BY tr.id, tr.nom;',
+    hint: '`COUNT(*)` compte aussi la ligne vide ajoutée par le `LEFT JOIN`.',
+    solution: 'SELECT tr.nom, COUNT(t.id) AS nb_trajets\nFROM trains AS tr\nLEFT JOIN trajets AS t ON t.train_id = tr.id\nGROUP BY tr.id, tr.nom;',
+  },
+  {
+    id: 'atelier-left-join', title: 'Des gares disparues', difficulty: 3,
+    prompt: 'Cette requête devrait afficher le `nom` de **toutes** les gares et leur nombre de départs le `2026-03-04`, 0 compris. Les gares sans départ ont disparu.',
+    starter: "SELECT g.nom, COUNT(t.id) AS nb_departs\nFROM gares AS g\nLEFT JOIN trajets AS t ON t.depart_id = g.id\nWHERE t.jour = '2026-03-04'\nGROUP BY g.id, g.nom;",
+    hint: 'Le `WHERE` élimine les lignes où `t.jour` est `NULL`. La condition a sa place dans le `ON`.',
+    solution: "SELECT g.nom, COUNT(t.id) AS nb_departs\nFROM gares AS g\nLEFT JOIN trajets AS t\n  ON t.depart_id = g.id AND t.jour = '2026-03-04'\nGROUP BY g.id, g.nom;",
+  },
+  {
+    id: 'atelier-not-in', title: 'Le piège du NOT IN', difficulty: 3,
+    prompt: 'Cette requête devrait afficher le `prenom` des salariés qui ne sont le chef de personne. Elle ne renvoie jamais rien.',
+    starter: 'SELECT prenom\nFROM personnel\nWHERE id NOT IN (SELECT chef_id FROM personnel);',
+    hint: 'La directrice a un `chef_id` à `NULL`, et un seul `NULL` suffit à bloquer `NOT IN`.',
+    solution: 'SELECT prenom\nFROM personnel\nWHERE id NOT IN (\n  SELECT chef_id FROM personnel\n  WHERE chef_id IS NOT NULL\n);',
+  },
+]

@@ -90,6 +90,7 @@ export const line1: Line = {
       course: [
         "Si tu demandes la région de chaque gare, la Bretagne apparaît deux fois : une fois par gare. `DISTINCT` ne garde qu'un exemplaire de chaque valeur.",
         { sql: 'SELECT DISTINCT region\nFROM gares;' },
+        { animation: 'distinct' },
         "Avec plusieurs colonnes, c'est la **combinaison** qui doit être unique.",
         { sql: 'SELECT DISTINCT type, vitesse_max\nFROM trains;' },
         { h: 'Se limiter à quelques lignes' },

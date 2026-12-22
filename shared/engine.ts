@@ -1,6 +1,7 @@
 import type { Database, SqlJsStatic, SqlValue } from 'sql.js'
 import { BASE_SQL, VARIANT_SQL } from './content/database.ts'
-import type { Exercise } from './content/types.ts'
+import { INVESTIGATION_SQL } from './content/investigation.ts'
+import type { Exercise, World } from './content/types.ts'
 
 export interface ResultSet {
   columns: string[]
@@ -24,9 +25,14 @@ export type CheckReply =
 
 const MAX_ROWS = 2000
 
+type Dataset = 'base' | 'variant' | 'enquete'
+
+/** Le premier jeu de données est celui que voit l'élève. */
+const DATASETS: Record<World, Dataset[]> = { reseau: ['base', 'variant'], enquete: ['enquete'] }
+
 export class Engine {
   private readonly SQL: SqlJsStatic
-  private readonly images: { base: Uint8Array; variant: Uint8Array }
+  private readonly images: Record<Dataset, Uint8Array>
   private sandbox: Database | null = null
 
   constructor(SQL: SqlJsStatic) {
@@ -38,18 +44,18 @@ export class Engine {
       db.close()
       return image
     }
-    this.images = { base: build(BASE_SQL), variant: build(BASE_SQL + VARIANT_SQL) }
+    this.images = { base: build(BASE_SQL), variant: build(BASE_SQL + VARIANT_SQL), enquete: build(INVESTIGATION_SQL) }
   }
 
-  open(dataset: 'base' | 'variant' = 'base'): Database {
+  open(dataset: Dataset = 'base'): Database {
     const db = new this.SQL.Database(this.images[dataset])
     db.run('PRAGMA foreign_keys = ON')
     return db
   }
 
   /** Exécute sur une base neuve. */
-  run(sql: string): RunReply {
-    return this.withDb('base', (db) => attempt(db, sql))
+  run(sql: string, world: World = 'reseau'): RunReply {
+    return this.withDb(DATASETS[world][0], (db) => attempt(db, sql))
   }
 
   /** Exécute dans le bac à sable, dont la base survit d'une requête à l'autre. */
@@ -64,11 +70,12 @@ export class Engine {
   }
 
   check(sql: string, exercise: Exercise): CheckReply {
-    const first = this.run(sql)
+    const datasets = DATASETS[exercise.world ?? 'reseau']
+    const first = this.run(sql, exercise.world)
     if (!first.ok) return { status: 'error', message: first.error }
     const outcome = first.outcome
 
-    for (const dataset of ['base', 'variant'] as const) {
+    for (const dataset of datasets) {
       const expected = this.answer(dataset, exercise.solution, exercise)
       const actual = this.answer(dataset, sql, exercise)
       const hidden = dataset === 'variant'
@@ -104,7 +111,7 @@ export class Engine {
     return { status: 'correct', outcome }
   }
 
-  private answer(dataset: 'base' | 'variant', sql: string, exercise: Exercise): { ok: true; result?: ResultSet } | { ok: false; error: string } {
+  private answer(dataset: Dataset, sql: string, exercise: Exercise): { ok: true; result?: ResultSet } | { ok: false; error: string } {
     return this.withDb(dataset, (db) => {
       const reply = attempt(db, sql)
       if (!reply.ok) return reply
@@ -114,7 +121,7 @@ export class Engine {
     })
   }
 
-  private withDb<T>(dataset: 'base' | 'variant', use: (db: Database) => T): T {
+  private withDb<T>(dataset: Dataset, use: (db: Database) => T): T {
     const db = this.open(dataset)
     try {
       return use(db)

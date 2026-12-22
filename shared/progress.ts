@@ -1,7 +1,10 @@
-import { EXERCISE_BY_ID, EXERCISES, LINES, type Exercise } from './content/index.ts'
+import { dayNumber, EXERCISES, LINES, resolveCompletion, type Exercise } from './content/index.ts'
+import { INVESTIGATION } from './content/investigation.ts'
+import { WORKSHOP } from './content/workshop.ts'
 
 /** Ce que l'on sait d'un exercice réussi. L'XP et les badges s'en déduisent, ils ne sont jamais stockés. */
 export interface Completion {
+  /** Identifiant d'exercice, ou « jour:AAAA-MM-JJ:exercice » pour un défi du jour. */
   id: string
   /** Horodatage ISO. */
   at: string
@@ -23,6 +26,8 @@ export const EMPTY_PROGRESS: Progress = { completions: [], days: [] }
 export const LINE_BONUS = 50
 const BASE_XP = { 1: 10, 2: 20, 3: 30 } as const
 const FIRST_TRY_BONUS = 5
+/** Le train du jour compte double. */
+export const DAILY_FACTOR = 2
 
 export function maxXp(exercise: Exercise): number {
   return BASE_XP[exercise.difficulty] + FIRST_TRY_BONUS
@@ -43,6 +48,7 @@ export const LEVELS = [
   { xp: 800, title: 'Aiguilleur' },
   { xp: 1050, title: 'Chef de gare' },
   { xp: 1300, title: 'Maître du réseau' },
+  { xp: 1700, title: 'Légende du rail' },
 ]
 
 export function levelFor(xp: number) {
@@ -60,7 +66,12 @@ export function levelFor(xp: number) {
 
 export interface Stats {
   xp: number
+  /** Exercices durables réussis : lignes, atelier et enquête. */
   done: Set<string>
+  /** Parmi eux, ceux des 8 lignes. */
+  network: number
+  /** Jours où le train du jour a été réussi. */
+  daily: Set<string>
   linesDone: string[]
   /** Réussites du premier coup, sans indice ni solution. */
   perfect: number
@@ -70,23 +81,25 @@ export interface Stats {
 
 export function computeStats(progress: Progress): Stats {
   const done = new Set<string>()
+  const daily = new Set<string>()
   const perDay = new Map<string, number>()
   let xp = 0
   let perfect = 0
   for (const completion of progress.completions) {
-    const entry = EXERCISE_BY_ID.get(completion.id)
-    if (!entry || done.has(completion.id)) continue
-    done.add(completion.id)
-    xp += xpFor(entry.exercise, completion)
+    const entry = resolveCompletion(completion.id)
+    if (!entry) continue
+    const [seen, key] = entry.day ? [daily, entry.day] : [done, completion.id]
+    if (seen.has(key)) continue
+    seen.add(key)
+    xp += xpFor(entry.exercise, completion) * (entry.day ? DAILY_FACTOR : 1)
     if (completion.firstTry && !completion.hint && !completion.solution) perfect++
     perDay.set(completion.day, (perDay.get(completion.day) ?? 0) + 1)
   }
   const linesDone = LINES.filter((line) => line.lessons.every((lesson) => lesson.exercises.every((exercise) => done.has(exercise.id)))).map((line) => line.id)
   xp += linesDone.length * LINE_BONUS
-  return { xp, done, linesDone, perfect, bestDay: Math.max(0, ...perDay.values()), bestStreak: bestStreak(progress.days) }
+  const network = EXERCISES.filter((entry) => done.has(entry.exercise.id)).length
+  return { xp, done, network, daily, linesDone, perfect, bestDay: Math.max(0, ...perDay.values()), bestStreak: bestStreak(progress.days) }
 }
-
-const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000)
 
 function runs(days: string[]): { end: number; length: number }[] {
   const result: { end: number; length: number }[] = []
@@ -126,11 +139,15 @@ export const BADGES: Badge[] = [
   { id: 'depart', title: 'Premier départ', description: 'Réussir un premier exercice', mark: '1er', color: INK, earned: (s) => s.done.size >= 1 },
   { id: 'dix', title: 'Carnet de dix', description: 'Réussir 10 exercices', mark: '10', color: INK, earned: (s) => s.done.size >= 10 },
   { id: 'vingt-cinq', title: 'Grand voyageur', description: 'Réussir 25 exercices', mark: '25', color: INK, earned: (s) => s.done.size >= 25 },
-  { id: 'tout', title: 'Réseau complet', description: 'Réussir tous les exercices', mark: '100%', color: INK, earned: (s) => s.done.size >= EXERCISES.length },
+  { id: 'tout', title: 'Réseau complet', description: 'Réussir tous les exercices des 8 lignes', mark: '100%', color: INK, earned: (s) => s.network >= EXERCISES.length },
   { id: 'express', title: 'Train express', description: 'Réussir 8 nouveaux exercices le même jour', mark: '8/j', color: '#8a4b08', earned: (s) => s.bestDay >= 8 },
   { id: 'sans-faute', title: 'Pile à l’heure', description: 'Réussir 10 exercices du premier coup, sans aide', mark: '10×', color: '#8a4b08', earned: (s) => s.perfect >= 10 },
   { id: 'serie-3', title: 'Abonné', description: 'Pratiquer 3 jours de suite', mark: '3 j', color: '#8a4b08', earned: (s) => s.bestStreak >= 3 },
   { id: 'serie-7', title: 'Carte annuelle', description: 'Pratiquer 7 jours de suite', mark: '7 j', color: '#8a4b08', earned: (s) => s.bestStreak >= 7 },
+  { id: 'jour-1', title: 'Premier du jour', description: 'Réussir un train du jour', mark: '×2', color: '#8a4b08', earned: (s) => s.daily.size >= 1 },
+  { id: 'jour-10', title: 'Navetteur', description: 'Réussir 10 trains du jour', mark: '10 j', color: '#8a4b08', earned: (s) => s.daily.size >= 10 },
+  { id: 'atelier', title: 'Chef d’atelier', description: 'Réparer toutes les requêtes de l’atelier', mark: 'OK', color: '#4a5560', earned: (s) => WORKSHOP.every((e) => s.done.has(e.id)) },
+  { id: 'enquete', title: 'Fin limier', description: 'Résoudre l’affaire du train de nuit', mark: '?!', color: '#8b1e3f', earned: (s) => INVESTIGATION.every((e) => s.done.has(e.id)) },
   ...LINES.map((line) => ({
     id: `ligne-${line.id}`,
     title: `Terminus ligne ${line.number}`,
@@ -171,7 +188,9 @@ export function parseProgress(input: unknown, now = new Date()): Progress {
   const completions: Completion[] = []
   for (const raw of Array.isArray(source.completions) ? source.completions.slice(0, 1000) : []) {
     const c = (raw ?? {}) as Record<string, unknown>
-    if (typeof c.id !== 'string' || !EXERCISE_BY_ID.has(c.id) || !validDay(c.day)) continue
+    if (typeof c.id !== 'string' || !validDay(c.day)) continue
+    const entry = resolveCompletion(c.id)
+    if (!entry || (entry.day && entry.day !== c.day)) continue
     const time = typeof c.at === 'string' ? Date.parse(c.at) : Number.NaN
     if (Number.isNaN(time)) continue
     const at = new Date(time).toISOString()

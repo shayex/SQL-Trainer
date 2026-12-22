@@ -1,4 +1,6 @@
-/** L'affiche d'accueil : un train qui franchit un viaduc. */
+import { useEffect, useState } from 'react'
+import { readJson, writeJson } from '../storage.ts'
+
 const SPAN = 132
 const ARCHES = Array.from({ length: 14 }, (_, i) => i * SPAN - 60)
 
@@ -23,7 +25,7 @@ function Coach({ x }: { x: number }) {
   )
 }
 
-function Engine({ x, flip = false }: { x: number; flip?: boolean }) {
+export function Engine({ x, flip = false }: { x: number; flip?: boolean }) {
   return (
     <g transform={flip ? `translate(${x + 210} 0) scale(-1 1)` : `translate(${x} 0)`}>
       <rect x="22" y="356" width="40" height="10" rx="4" className="p-dark" />
@@ -38,40 +40,96 @@ function Engine({ x, flip = false }: { x: number; flip?: boolean }) {
   )
 }
 
-export function Poster() {
+const SCENES = { aube: 'Aube', jour: 'Midi', soir: 'Crépuscule', nuit: 'Nuit' }
+type Scene = keyof typeof SCENES
+
+const sceneAt = (hour: number): Scene => (hour < 6 || hour >= 21 ? 'nuit' : hour < 10 ? 'aube' : hour < 17 ? 'jour' : 'soir')
+
+interface Settings {
+  /** « auto » suit l'heure du visiteur. */
+  scene: Scene | 'auto'
+  snow: boolean
+  paused: boolean
+}
+
+function readSettings(): Settings {
+  const saved = (readJson('scenery') ?? {}) as Partial<Settings>
+  const scene = typeof saved.scene === 'string' && saved.scene in SCENES ? saved.scene : 'auto'
+  return { scene, snow: saved.snow === true, paused: saved.paused === true }
+}
+
+export function useScenery() {
+  const [settings, setSettings] = useState(readSettings)
+  const [hour, setHour] = useState(() => new Date().getHours())
+  useEffect(() => {
+    const timer = setInterval(() => setHour(new Date().getHours()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+  const update = (change: Partial<Settings>) => {
+    const next = { ...settings, ...change }
+    writeJson('scenery', next)
+    setSettings(next)
+  }
+  return { ...settings, current: settings.scene === 'auto' ? sceneAt(hour) : settings.scene, update }
+}
+
+type Scenery = ReturnType<typeof useScenery>
+
+export function SceneryControls({ scenery }: { scenery: Scenery }) {
   return (
-    <svg className="poster" viewBox="0 -140 1600 760" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" className="p-sky-top" />
-          <stop offset="0.7" className="p-sky-low" />
-        </linearGradient>
-      </defs>
-      <rect y="-140" width="1600" height="760" fill="url(#sky)" />
-      <circle cx="1240" cy="170" r="74" className="p-sun" />
-      <path d="M0 400C120 330 190 300 290 330C380 270 470 250 560 318C660 290 760 330 850 300C960 210 1060 190 1150 262C1250 210 1370 250 1440 300C1510 280 1560 290 1600 310V620H0Z" className="p-far" />
-      <path d="M1068 206C1100 206 1128 240 1150 262C1130 300 1090 330 1040 350C1060 300 1070 250 1068 206Z M560 318C540 300 520 285 500 276C505 310 480 340 440 370H620Z" className="p-far-shade" />
-      <path d="M0 440C180 360 320 400 480 430C680 380 820 390 980 440C1160 380 1380 390 1600 430V620H0Z" className="p-mid" />
-      <path d="M0 520C200 470 360 500 560 530C780 480 1000 500 1180 540C1340 500 1480 500 1600 520V620H0Z" className="p-near" />
-      <g className="p-moving">
-        <Engine x={0} flip />
-        <Coach x={214} />
-        <Coach x={416} />
-        <Coach x={618} />
-        <Coach x={820} />
-        <Engine x={1022} />
-      </g>
-      <path d={viaduct(20, 0)} fillRule="evenodd" className="p-stone-shade" />
-      <path d={viaduct(12, -8)} fillRule="evenodd" className="p-stone" />
-      <path d="M-60 366H1700V378H-60Z" className="p-stone-edge" />
-      <path d="M-60 398H1700V403H-60Z" className="p-stone-shade" />
-      <path d="M0 600C240 560 420 570 640 592C900 560 1160 570 1600 590V620H0Z" className="p-front" />
-      {[[60, 1.2], [150, 0.9], [232, 1.05], [1330, 1], [1418, 1.3], [1520, 0.95]].map(([x, s]) => (
-        <g key={x} transform={`translate(${x} 600) scale(${s})`}>
-          <path d="M0 -120C26 -84 34 -44 30 0H-30C-34 -44 -26 -84 0 -120Z" className="p-front" />
-          <path d="M0 -120C26 -84 34 -44 30 0H6C16 -44 12 -84 0 -120Z" className="p-front-shade" />
+    <div className="scenery" role="group" aria-label="Décor">
+      <label htmlFor="scene">Décor</label>
+      <select id="scene" value={scenery.scene} onChange={(event) => scenery.update({ scene: event.target.value as Settings['scene'] })}>
+        <option value="auto">Selon l’heure</option>
+        {Object.entries(SCENES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+      <button type="button" aria-pressed={scenery.snow} onClick={() => scenery.update({ snow: !scenery.snow })}>Neige</button>
+      <button type="button" className="motion-only" onClick={() => scenery.update({ paused: !scenery.paused })}>{scenery.paused ? 'Animer' : 'Pause'}</button>
+    </div>
+  )
+}
+
+const FAR = 'M0 330C120 300 190 270 290 310C380 250 470 230 560 300C660 280 760 320 850 290C960 200 1060 180 1150 252C1250 200 1370 240 1440 290C1510 300 1560 320 1600 330V620H0Z'
+const MID = 'M0 430C180 360 320 400 480 430C680 380 820 390 980 440C1160 380 1380 390 1600 430V620H0Z'
+
+const FLAKES = Array.from({ length: 44 }, (_, i) => {
+  // Suite répartie sans hasard : les flocons ne sautent pas à chaque affichage.
+  const spread = (k: number) => (i * k) % 1
+  const size = 3 + spread(0.37) * 5
+  const duration = 7 + spread(0.53) * 7
+  return { left: `${spread(0.618) * 106}%`, width: size, height: size, animationDuration: `${duration}s`, animationDelay: `-${spread(0.71) * duration}s` }
+})
+
+/** L'affiche d'accueil : un train franchit un viaduc pendant que les collines défilent. */
+export function Poster({ snow }: { snow: boolean }) {
+  return (
+    <>
+      <svg className="poster" viewBox="0 -140 1600 760" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" className="p-sky-top" />
+            <stop offset="0.7" className="p-sky-low" />
+          </linearGradient>
+        </defs>
+        <rect y="-140" width="1600" height="760" fill="url(#sky)" />
+        <circle cx="1200" cy="90" r="74" className="p-sun" />
+        {/* Chaque chaîne de collines est doublée : la seconde prend le relais quand la première sort. */}
+        <g className="p-far p-roll"><path d={FAR} /><path d={FAR} transform="translate(1599 0)" /></g>
+        <g className="p-mid p-roll fast"><path d={MID} /><path d={MID} transform="translate(1599 0)" /></g>
+        <path d="M0 520C200 470 360 500 560 530C780 480 1000 500 1180 540C1340 500 1480 500 1600 520V620H0Z" className="p-near" />
+        <g className="p-moving">
+          {[-808, -606, -404, -202, 0, 202, 404].map((x) => <Coach key={x} x={x} />)}
+          <Engine x={606} />
         </g>
-      ))}
-    </svg>
+        <path d={viaduct(20, 0)} fillRule="evenodd" className="p-stone-shade" />
+        <path d={viaduct(12, -8)} fillRule="evenodd" className="p-stone" />
+        <path d="M-60 398H1700V403H-60Z" className="p-stone-shade" />
+        <path d="M0 600C240 560 420 570 640 592C900 560 1160 570 1600 590V620H0Z" className="p-front" />
+        {[[60, 1.2], [150, 0.9], [232, 1.05], [1330, 1], [1418, 1.3], [1520, 0.95]].map(([x, s]) => (
+          <path key={x} transform={`translate(${x} 600) scale(${s})`} d="M0 -120C26 -84 34 -44 30 0H-30C-34 -44 -26 -84 0 -120Z" className="p-front" />
+        ))}
+      </svg>
+      {snow && <div className="snow" aria-hidden="true">{FLAKES.map((style, i) => <i key={i} style={style} />)}</div>}
+    </>
   )
 }

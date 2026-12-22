@@ -1,15 +1,24 @@
 import { EXERCISES, LINES } from '../../shared/content/index.ts'
+import { INVESTIGATION } from '../../shared/content/investigation.ts'
+import { WORKSHOP } from '../../shared/content/workshop.ts'
 import { BADGES } from '../../shared/progress.ts'
 import { Stamp } from '../components/Stamp.tsx'
 import { useGame } from '../game.tsx'
 
+const JOURNEYS = [
+  ...LINES.map((line) => ({ mark: String(line.number), title: line.title, color: line.color, ids: line.lessons.flatMap((lesson) => lesson.exercises.map((exercise) => exercise.id)) })),
+  { mark: 'A', title: 'Atelier de réparation', color: '#4a5560', ids: WORKSHOP.map((exercise) => exercise.id) },
+  { mark: 'E', title: 'Enquête', color: '#8b1e3f', ids: INVESTIGATION.map((exercise) => exercise.id) },
+]
+
 export function ProfilePage() {
   const { account, username, stats, level, streak, badges } = useGame()
   const figures = [
-    { value: `${stats.done.size} / ${EXERCISES.length}`, label: 'exercices réussis' },
+    { value: `${stats.network} / ${EXERCISES.length}`, label: 'exercices des lignes' },
     { value: stats.perfect, label: 'du premier coup, sans aide' },
     { value: streak, label: streak > 1 ? 'jours de suite' : 'jour de suite' },
     { value: stats.bestStreak, label: 'record de jours de suite' },
+    { value: stats.daily.size, label: stats.daily.size > 1 ? 'trains du jour réussis' : 'train du jour réussi' },
   ]
   return (
     <>
@@ -37,15 +46,14 @@ export function ProfilePage() {
         <div className="stamp-grid">{BADGES.map((badge) => <Stamp key={badge.id} badge={badge} earned={badges.has(badge.id)} />)}</div>
       </section>
       <section className="band">
-        <h2>Avancement par ligne</h2>
+        <h2>Avancement</h2>
         <ul className="line-progress">
-          {LINES.map((line) => {
-            const ids = line.lessons.flatMap((lesson) => lesson.exercises.map((exercise) => exercise.id))
+          {JOURNEYS.map(({ mark, title, color, ids }) => {
             const done = ids.filter((id) => stats.done.has(id)).length
             return (
-              <li key={line.id} style={{ '--line': line.color } as React.CSSProperties}>
-                <span className="line-number small" aria-hidden="true">{line.number}</span>
-                <span>{line.title}</span>
+              <li key={mark} style={{ '--line': color } as React.CSSProperties}>
+                <span className="line-number small" aria-hidden="true">{mark}</span>
+                <span>{title}</span>
                 <span className="meter"><i style={{ width: `${(done / ids.length) * 100}%` }} /></span>
                 <span className="count">{done} / {ids.length}</span>
               </li>

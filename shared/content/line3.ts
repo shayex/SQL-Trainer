@@ -14,6 +14,7 @@ export const line3: Line = {
       course: [
         "Sans consigne, une base renvoie les lignes dans l'ordre qui l'arrange. `ORDER BY` impose un tri, croissant par défaut (`ASC`) ou décroissant avec `DESC`.",
         { sql: 'SELECT nom, vitesse_max\nFROM trains\nORDER BY vitesse_max DESC;' },
+        { animation: 'order-by' },
         "On peut trier sur plusieurs colonnes : la deuxième départage les égalités de la première.",
         { sql: 'SELECT nom, type, places\nFROM trains\nORDER BY type, places DESC;' },
         { h: 'Faire un podium' },

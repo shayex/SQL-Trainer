@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import initSqlJs from 'sql.js'
-import { EXERCISE_BY_ID } from '../shared/content/index.ts'
+import { CATALOG } from '../shared/content/index.ts'
 import { Engine } from '../shared/engine.ts'
 
 let engine: Engine
@@ -9,7 +9,7 @@ before(async () => {
   engine = new Engine(await initSqlJs())
 })
 
-const check = (id: string, sql: string) => engine.check(sql, EXERCISE_BY_ID.get(id)!.exercise)
+const check = (id: string, sql: string) => engine.check(sql, CATALOG.get(id)!)
 const message = (id: string, sql: string) => {
   const reply = check(id, sql)
   assert.notEqual(reply.status, 'correct')
@@ -39,7 +39,7 @@ test('les solutions équivalentes sont acceptées', () => {
 
 test('un mot-clé imposé ne peut pas être caché dans un commentaire', () => {
   assert.match(message('exists-1', '-- exists\nSELECT prenom, nom FROM voyageurs WHERE id IN (SELECT voyageur_id FROM billets WHERE classe = 1)'), /EXISTS/)
-  assert.equal(check('cte-1', '-- ma réponse\n' + EXERCISE_BY_ID.get('cte-1')!.exercise.solution).status, 'correct')
+  assert.equal(check('cte-1', '-- ma réponse\n' + CATALOG.get('cte-1')!.solution).status, 'correct')
 })
 
 test('les erreurs SQLite sont traduites', () => {

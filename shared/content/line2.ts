@@ -14,6 +14,7 @@ export const line2: Line = {
       course: [
         "`WHERE` fait passer un contrôle à chaque ligne. Si la condition est vraie, la ligne monte à bord ; sinon elle reste à quai.",
         { sql: "SELECT nom, quais\nFROM gares\nWHERE quais > 15;" },
+        { animation: 'where' },
         { h: 'Les comparaisons' },
         { list: ['`=` égal et `<>` différent (`!=` marche aussi)', '`<` et `>` strictement plus petit ou plus grand', '`<=` et `>=` avec égalité'] },
         "Un texte s'écrit entre **apostrophes simples**. Un nombre s'écrit sans rien autour.",

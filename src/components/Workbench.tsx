@@ -1,8 +1,9 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
-import { TABLES } from '../../shared/content/database.ts'
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { TABLES, type TableInfo } from '../../shared/content/database.ts'
 import type { ResultSet, RunOutcome, RunReply } from '../../shared/engine.ts'
 import { sqlClient } from '../sql/client.ts'
 import { Editor } from './Editor.tsx'
+import { Memo } from './Memo.tsx'
 import { ResultTable } from './ResultTable.tsx'
 import { Text } from './Text.tsx'
 
@@ -25,14 +26,18 @@ interface Props {
   actions?: ReactNode
   /** Message affiché entre l'éditeur et le résultat. */
   feedback?: ReactNode
+  tables?: TableInfo[]
   /** Requête d'aperçu d'une table : sur la base neuve ou dans le bac à sable. */
   preview?: (sql: string) => Promise<RunReply>
 }
 
+const TABS = { result: 'Résultat', tables: 'Tables', memo: 'Mémo' }
+type Tab = keyof typeof TABS
+
 const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
 
-export function Workbench({ sql, onSqlChange, view, onView, busy, onRun, actions, feedback, preview = (query) => sqlClient.run(query) }: Props) {
-  const [tab, setTab] = useState<'result' | 'tables'>('result')
+export function Workbench({ sql, onSqlChange, view, onView, busy, onRun, actions, feedback, tables = TABLES, preview = (query) => sqlClient.run(query) }: Props) {
+  const [tab, setTab] = useState<Tab>('result')
   const [showExpected, setShowExpected] = useState(false)
   const id = useId()
 
@@ -51,35 +56,36 @@ export function Workbench({ sql, onSqlChange, view, onView, busy, onRun, actions
     }
   }
 
-  const tabButton = (name: 'result' | 'tables', label: string) => (
-    <button type="button" role="tab" id={`${id}-${name}`} aria-selected={tab === name} aria-controls={`${id}-panel`} tabIndex={tab === name ? 0 : -1}
-      onClick={() => setTab(name)}
-      onKeyDown={(event) => {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-        const other = name === 'result' ? 'tables' : 'result'
-        setTab(other)
-        document.getElementById(`${id}-${other}`)?.focus()
-      }}>
-      {label}
-    </button>
-  )
+  const moveTab = (event: KeyboardEvent) => {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    const names = Object.keys(TABS) as Tab[]
+    const next = names[(names.indexOf(tab) + step + names.length) % names.length]
+    setTab(next)
+    document.getElementById(`${id}-${next}`)?.focus()
+  }
 
   return (
     <section className="workbench" aria-label="Atelier SQL">
-      <Editor value={sql} onChange={onSqlChange} onRun={onRun} />
+      <Editor tables={tables} value={sql} onChange={onSqlChange} onRun={onRun} />
       <div className="toolbar">
         <button type="button" className="button secondary" onClick={onRun} disabled={busy} title={isMac ? 'Cmd + Entrée' : 'Ctrl + Entrée'}>Exécuter</button>
         {actions}
       </div>
       <div aria-live="polite">{feedback}</div>
-      <div className="tabs" role="tablist" aria-label="Résultat et tables">
-        {tabButton('result', 'Résultat')}
-        {tabButton('tables', 'Tables')}
+      <div className="tabs" role="tablist" aria-label="Résultat et aides">
+        {(Object.keys(TABS) as Tab[]).map((name) => (
+          <button key={name} type="button" role="tab" id={`${id}-${name}`} aria-selected={tab === name} aria-controls={`${id}-panel`} tabIndex={tab === name ? 0 : -1} onClick={() => setTab(name)} onKeyDown={moveTab}>
+            {TABS[name]}
+          </button>
+        ))}
       </div>
       <div className="panel" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${tab}`}>
-        {tab === 'tables' ? (
+        {tab === 'memo' ? (
+          <Memo />
+        ) : tab === 'tables' ? (
           <div className="schema">
-            {TABLES.map((table) => (
+            {tables.map((table) => (
               <details key={table.name}>
                 <summary><code>{table.name}</code> {table.description}</summary>
                 <ul>
