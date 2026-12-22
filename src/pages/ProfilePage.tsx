@@ -25,7 +25,12 @@ export function ProfilePage() {
         <dl className="figures">
           {figures.map((figure) => <div key={figure.label}><dt>{figure.label}</dt><dd>{figure.value}</dd></div>)}
         </dl>
-        {account === 'guest' && <p className="guest">Ta progression est enregistrée dans ce navigateur seulement. <a href="#/compte">Crée un compte</a> pour la retrouver partout.</p>}
+        {(account === 'guest' || account === 'unavailable') && (
+          <p className="guest">
+            Ta progression est enregistrée dans ce navigateur seulement.
+            {account === 'guest' && <> <a href="#/compte">Crée un compte</a> pour la retrouver partout.</>}
+          </p>
+        )}
       </section>
       <section className="band">
         <h2>Tampons <small>{badges.size} sur {BADGES.length}</small></h2>

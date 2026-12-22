@@ -28,7 +28,7 @@ export function Header({ section }: { section: string }) {
           <span className="meter"><i style={{ width: `${level.ratio * 100}%` }} /></span>
           <span>{stats.xp} XP</span>
         </a>
-        {account !== 'loading' && (
+        {(account === 'guest' || account === 'user') && (
           <a className="account" href="#/compte" aria-current={section === 'compte' ? 'page' : undefined}>
             {username ?? 'Se connecter'}
           </a>

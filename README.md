@@ -37,7 +37,11 @@ Un seul processus Node sert le site et l'API. Il se règle par variables d'envir
 | `COOKIE_SECURE` | Mettre `true` dès que le site est en HTTPS | `false` |
 | `TRUST_PROXY` | Nombre de proxys devant l'application (souvent `1` chez un hébergeur) | `0` |
 
-Sans l'API, par exemple sur un hébergement statique, le site fonctionne aussi : la progression reste alors dans le navigateur.
+### GitHub Pages (sans comptes)
+
+Pages ne fait pas tourner de serveur : tout fonctionne sauf les comptes, et la progression reste dans le navigateur. Dans **Settings > Pages**, choisis **GitHub Actions** comme source. Chaque envoi sur la branche par défaut est ensuite testé, construit et publié par `.github/workflows/pages.yml`.
+
+Avec la source « Deploy from a branch », la page reste blanche : Pages publie alors le code source non construit.
 
 ## Organisation
 
