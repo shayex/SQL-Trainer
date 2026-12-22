@@ -4,11 +4,6 @@ name: Publier sur GitHub Pages
 on:
   push:
     branches: [claude/amazing-wright-tk2u88]
-  # Si Pages est réglé sur « Deploy from a branch », GitHub publie aussi le code source brut, donc une page blanche.
-  # On repasse derrière. Inutile, mais sans effet, une fois la source réglée sur « GitHub Actions ».
-  workflow_run:
-    workflows: [pages build and deployment]
-    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -41,11 +36,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # Si Pages est réglé sur « Deploy from a branch », GitHub publie aussi le code source brut, donc une page blanche.
+      # On attend la fin de cette publication pour passer en dernier. Avec la source « GitHub Actions », elle n'existe pas.
+      - name: Laisser finir la publication brute
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 30); do
+            pending=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA" \
+              --jq '[.workflow_runs[] | select(.name == "pages build and deployment" and .status != "completed")] | length')
+            [ "$pending" = 0 ] && break
+            sleep 10
+          done
       - id: deployment
         uses: actions/deploy-pages@v5
