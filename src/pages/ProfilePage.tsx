@@ -1,18 +1,24 @@
 import { EXERCISES, LINES } from '../../shared/content/index.ts'
+import { CASES } from '../../shared/content/cases.ts'
 import { INVESTIGATION } from '../../shared/content/investigation.ts'
+import { QUESTIONS } from '../../shared/content/reading.ts'
 import { WORKSHOP } from '../../shared/content/workshop.ts'
 import { BADGES } from '../../shared/progress.ts'
+import { Depot } from '../components/Poster.tsx'
 import { Stamp } from '../components/Stamp.tsx'
 import { useGame } from '../game.tsx'
+import { useTrain } from '../train.ts'
 
 const JOURNEYS = [
   ...LINES.map((line) => ({ mark: String(line.number), title: line.title, color: line.color, ids: line.lessons.flatMap((lesson) => lesson.exercises.map((exercise) => exercise.id)) })),
   { mark: 'A', title: 'Atelier de réparation', color: '#4a5560', ids: WORKSHOP.map((exercise) => exercise.id) },
-  { mark: 'E', title: 'Enquête', color: '#8b1e3f', ids: INVESTIGATION.map((exercise) => exercise.id) },
+  { mark: 'E', title: 'Enquêtes', color: '#8b1e3f', ids: [...INVESTIGATION, ...CASES.map((entry) => entry.exercise)].map((exercise) => exercise.id) },
+  { mark: 'D', title: 'Devine le résultat', color: '#1f5fae', ids: QUESTIONS.map((question) => question.id) },
 ]
 
 export function ProfilePage() {
   const { account, username, stats, level, streak, badges } = useGame()
+  const { train } = useTrain()
   const figures = [
     { value: `${stats.network} / ${EXERCISES.length}`, label: 'exercices des lignes' },
     { value: stats.perfect, label: 'du premier coup, sans aide' },
@@ -41,6 +47,13 @@ export function ProfilePage() {
           </p>
         )}
       </section>
+      <section aria-labelledby="train-title">
+        <Depot train={train} />
+        <div className="band depot-caption">
+          <h2 id="train-title">{train.name || 'Ton train à toi'}</h2>
+          <a className="button primary" href="#/train">Personnaliser mon train</a>
+        </div>
+      </section>
       <section className="band">
         <h2>Tampons <small>{badges.size} sur {BADGES.length}</small></h2>
         <div className="stamp-grid">{BADGES.map((badge) => <Stamp key={badge.id} badge={badge} earned={badges.has(badge.id)} />)}</div>
@@ -49,7 +62,7 @@ export function ProfilePage() {
         <h2>Avancement</h2>
         <ul className="line-progress">
           {JOURNEYS.map(({ mark, title, color, ids }) => {
-            const done = ids.filter((id) => stats.done.has(id)).length
+            const done = ids.filter((id) => stats.done.has(id) || stats.questions.has(id)).length
             return (
               <li key={mark} style={{ '--line': color } as React.CSSProperties}>
                 <span className="line-number small" aria-hidden="true">{mark}</span>

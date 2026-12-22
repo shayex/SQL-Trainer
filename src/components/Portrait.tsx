@@ -17,7 +17,7 @@ const LOOKS: Record<string, Look> = {
   Paul: { skin: '#f0c6a4', hair: '#c9c2ba', shirt: '#5d4274', back: '#f2dfa8', glasses: true },
 }
 
-function Portrait({ name }: { name: string }) {
+export function Portrait({ name }: { name: string }) {
   const look = LOOKS[name]
   return (
     <svg viewBox="0 0 100 100" aria-hidden="true">

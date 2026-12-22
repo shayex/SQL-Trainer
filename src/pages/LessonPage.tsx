@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { LESSONS, type Lesson, type Line } from '../../shared/content/index.ts'
 import { ExercisePlayer } from '../components/ExercisePlayer.tsx'
+import { IndexDemo } from '../components/IndexDemo.tsx'
 import { QueryPlayer } from '../components/QueryPlayer.tsx'
 import { Text } from '../components/Text.tsx'
 import { failureView, toView, Workbench, type View } from '../components/Workbench.tsx'
@@ -84,6 +85,7 @@ function CourseStep({ lesson }: { lesson: Lesson }) {
           if ('h' in block) return <h2 key={i}>{block.h}</h2>
           if ('tip' in block) return <p key={i} className="tip"><Text>{block.tip}</Text></p>
           if ('animation' in block) return <QueryPlayer key={i} id={block.animation} />
+          if ('demo' in block) return <IndexDemo key={i} />
           if ('list' in block) return <ul key={i}>{block.list.map((item, j) => <li key={j}><Text>{item}</Text></li>)}</ul>
           return (
             <div key={i} className="example">

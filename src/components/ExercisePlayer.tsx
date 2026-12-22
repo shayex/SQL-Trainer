@@ -65,7 +65,7 @@ export function ExercisePlayer({ exercise, completionId = exercise.id, xpFactor 
       update({ failed: true })
       if (reply.status === 'error') setView({ kind: 'error', message: reply.message })
       else {
-        setView({ kind: 'outcome', outcome: reply.outcome, expected: reply.expected })
+        setView({ kind: 'outcome', outcome: reply.outcome, expected: reply.expected, diff: reply.diff })
         setVerdict({ kind: 'wrong', message: reply.message })
       }
     })

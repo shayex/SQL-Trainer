@@ -1,15 +1,20 @@
 import { useEffect, useRef } from 'react'
 import { LESSONS } from '../shared/content/index.ts'
+import { CASES } from '../shared/content/cases.ts'
 import { CLUES } from '../shared/content/investigation.ts'
+import { ROUNDS } from '../shared/content/reading.ts'
 import { WORKSHOP } from '../shared/content/workshop.ts'
 import { Header } from './components/Header.tsx'
 import { AccountPage } from './pages/AccountPage.tsx'
+import { CasePage } from './pages/CasePage.tsx'
 import { ChallengesPage, DailyPage, InvestigationPage, RepairPage } from './pages/ChallengesPage.tsx'
+import { GuessPage } from './pages/GuessPage.tsx'
 import { HomePage } from './pages/HomePage.tsx'
 import { LessonPage } from './pages/LessonPage.tsx'
 import { MemoPage } from './pages/MemoPage.tsx'
 import { ProfilePage } from './pages/ProfilePage.tsx'
 import { SandboxPage } from './pages/SandboxPage.tsx'
+import { TrainPage } from './pages/TrainPage.tsx'
 import { useRoute } from './router.ts'
 
 export function App() {
@@ -44,6 +49,8 @@ export function App() {
     if (id === 'jour') page = <DailyPage />
     else if (id === 'atelier' && within(WORKSHOP.length)) page = <RepairPage key={path} number={stepNumber} />
     else if (id === 'enquete' && within(CLUES.length)) page = <InvestigationPage number={stepNumber} />
+    else if (id === 'affaire' && within(CASES.length)) page = <CasePage key={path} number={stepNumber} />
+    else if (id === 'devine' && within(ROUNDS.length)) page = <GuessPage key={path} number={stepNumber} />
     else page = <ChallengesPage />
   } else if (section === 'memo') {
     page = <MemoPage />
@@ -54,6 +61,9 @@ export function App() {
   } else if (section === 'carnet') {
     page = <ProfilePage />
     title = 'Mon carnet · SQL Trainer'
+  } else if (section === 'train') {
+    page = <TrainPage />
+    title = 'Ton train · SQL Trainer'
   } else if (section === 'compte') {
     page = <AccountPage />
     title = 'Compte · SQL Trainer'

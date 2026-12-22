@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import type { Train } from '../../shared/train.ts'
 import { readJson, writeJson } from '../storage.ts'
+import { Convoy } from './Train.tsx'
 
 const SPAN = 132
 const ARCHES = Array.from({ length: 14 }, (_, i) => i * SPAN - 60)
@@ -12,41 +14,13 @@ const viaduct = (inset: number, shift: number) =>
     return `M${left} 640V${400 + r}A${r} ${r} 0 0 1 ${right} ${400 + r}V640Z`
   }).join(' ')}`
 
-function Coach({ x }: { x: number }) {
-  return (
-    <g transform={`translate(${x} 0)`}>
-      <rect x="22" y="356" width="40" height="10" rx="4" className="p-dark" />
-      <rect x="138" y="356" width="40" height="10" rx="4" className="p-dark" />
-      <rect width="198" height="54" y="304" rx="7" className="p-train" />
-      <path d="M0 344h198v7a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7z" className="p-train-shade" />
-      <rect y="316" width="198" height="18" className="p-band" />
-      {[16, 44, 72, 100, 128, 156].map((wx) => <rect key={wx} x={wx} y="318" width="22" height="14" rx="3" className="p-window" />)}
-    </g>
-  )
-}
-
-export function Engine({ x, flip = false }: { x: number; flip?: boolean }) {
-  return (
-    <g transform={flip ? `translate(${x + 210} 0) scale(-1 1)` : `translate(${x} 0)`}>
-      <rect x="22" y="356" width="40" height="10" rx="4" className="p-dark" />
-      <rect x="122" y="356" width="40" height="10" rx="4" className="p-dark" />
-      <path d="M7 304H104C152 304 186 326 206 345C212 352 208 358 198 358H7a7 7 0 0 1-7-7V311a7 7 0 0 1 7-7z" className="p-train" />
-      <path d="M0 344H205C212 352 208 358 198 358H7a7 7 0 0 1-7-7z" className="p-train-shade" />
-      <path d="M0 316H138C152 321 162 327 170 334H0z" className="p-band" />
-      <path d="M118 312C142 315 158 324 168 333H132C124 333 118 328 118 322z" className="p-window" />
-      {[16, 48, 80].map((wx) => <rect key={wx} x={wx} y="318" width="22" height="14" rx="3" className="p-window" />)}
-      <circle cx="194" cy="346" r="4" fill="#fff" />
-    </g>
-  )
-}
-
 const SCENES = { aube: 'Aube', jour: 'Midi', soir: 'Crépuscule', nuit: 'Nuit' }
 type Scene = keyof typeof SCENES
 
 const sceneAt = (hour: number): Scene => (hour < 6 || hour >= 21 ? 'nuit' : hour < 10 ? 'aube' : hour < 17 ? 'jour' : 'soir')
 
 interface Settings {
-  /** « auto » suit l'heure du visiteur. */
+  /** « auto » suit l'heure du visiteur. */
   scene: Scene | 'auto'
   snow: boolean
   paused: boolean
@@ -83,6 +57,7 @@ export function SceneryControls({ scenery }: { scenery: Scenery }) {
         <option value="auto">Selon l’heure</option>
         {Object.entries(SCENES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
+      <a href="#/train">Ton train</a>
       <button type="button" aria-pressed={scenery.snow} onClick={() => scenery.update({ snow: !scenery.snow })}>Neige</button>
       <button type="button" className="motion-only" onClick={() => scenery.update({ paused: !scenery.paused })}>{scenery.paused ? 'Animer' : 'Pause'}</button>
     </div>
@@ -101,7 +76,7 @@ const FLAKES = Array.from({ length: 44 }, (_, i) => {
 })
 
 /** L'affiche d'accueil : un train franchit un viaduc pendant que les collines défilent. */
-export function Poster({ snow }: { snow: boolean }) {
+export function Poster({ snow, train }: { snow: boolean; train: Train }) {
   return (
     <>
       <svg className="poster" viewBox="0 -140 1600 760" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -118,8 +93,7 @@ export function Poster({ snow }: { snow: boolean }) {
         <g className="p-mid p-roll fast"><path d={MID} /><path d={MID} transform="translate(1599 0)" /></g>
         <path d="M0 520C200 470 360 500 560 530C780 480 1000 500 1180 540C1340 500 1480 500 1600 520V620H0Z" className="p-near" />
         <g className="p-moving">
-          {[-808, -606, -404, -202, 0, 202, 404].map((x) => <Coach key={x} x={x} />)}
-          <Engine x={606} />
+          <Convoy train={train} x={606} coaches={7} />
         </g>
         <path d={viaduct(20, 0)} fillRule="evenodd" className="p-stone-shade" />
         <path d={viaduct(12, -8)} fillRule="evenodd" className="p-stone" />
@@ -131,5 +105,29 @@ export function Poster({ snow }: { snow: boolean }) {
       </svg>
       {snow && <div className="snow" aria-hidden="true">{FLAKES.map((style, i) => <i key={i} style={style} />)}</div>}
     </>
+  )
+}
+
+/** Le train choisi, vu de près, qui roule dans la campagne. */
+export function Depot({ train }: { train: Train }) {
+  const { current } = useScenery()
+  return (
+    <div className="depot" data-scene={current}>
+      <svg viewBox="-130 190 1240 210" preserveAspectRatio="xMaxYMax slice" role="img" aria-label="Aperçu de ton train">
+        <defs>
+          <linearGradient id="depot-sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" className="p-sky-top" />
+            <stop offset="1" className="p-sky-low" />
+          </linearGradient>
+        </defs>
+        <rect x="-2000" y="-600" width="3200" height="1010" fill="url(#depot-sky)" />
+        {/* Assez de collines à gauche pour couvrir un écran très large. */}
+        <g className="p-far p-roll">{[-3198, -1599, 0].map((x) => <path key={x} d={FAR} transform={`translate(${x + 1599} -30)`} />)}</g>
+        <g className="p-mid p-roll fast">{[-3198, -1599, 0].map((x) => <path key={x} d={MID} transform={`translate(${x + 1599} -90)`} />)}</g>
+        <path d="M-2000 366H1200V420H-2000Z" className="p-near" />
+        <path d="M-2000 369H1200V373H-2000Z" className="p-dark" />
+        <Convoy train={train} x={860} coaches={8} />
+      </svg>
+    </div>
   )
 }

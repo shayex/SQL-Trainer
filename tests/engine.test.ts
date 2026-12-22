@@ -76,3 +76,25 @@ test('un résultat immense est coupé', () => {
   assert.ok(reply.ok && reply.outcome.results[0].truncated)
   assert.equal(reply.ok && reply.outcome.results[0].rows.length, 2000)
 })
+
+test('une réponse fausse est accompagnée d’une comparaison, sauf sur le jeu de données caché', () => {
+  const exercise = CATALOG.get('where-1')!
+  const wrong = engine.check('SELECT * FROM trains LIMIT 0', { ...exercise, solution: 'SELECT * FROM trains' })
+  assert.ok(wrong.status === 'wrong' && wrong.diff?.rows.every((row) => row.state === 'missing'))
+  const hidden = engine.check('SELECT 90', { ...exercise, solution: 'SELECT COUNT(*) FROM billets', requires: undefined })
+  assert.ok(hidden.status === 'wrong' && hidden.diff === undefined && hidden.expected === undefined)
+})
+
+test('les modifications annulées ne sont pas comptées', () => {
+  const modified = (sql: string) => {
+    const reply = engine.run(sql)
+    assert.ok(reply.ok)
+    return reply.outcome.modified
+  }
+  const erase = 'DELETE FROM billets WHERE id <= 3;'
+  assert.equal(modified(`BEGIN; ${erase} ROLLBACK;`), 0)
+  assert.equal(modified(`UPDATE trains SET places = 1 WHERE id = 1; BEGIN; ${erase} ROLLBACK;`), 1)
+  assert.equal(modified(`BEGIN; ${erase} COMMIT;`), 3)
+  const again = engine.run('BEGIN; BEGIN;')
+  assert.ok(!again.ok && again.error.includes('déjà ouverte'))
+})

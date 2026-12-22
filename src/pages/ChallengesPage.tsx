@@ -1,10 +1,12 @@
 import { dailyCompletionId, dailyExercise } from '../../shared/content/index.ts'
+import { CASES } from '../../shared/content/cases.ts'
 import { CLUES, INVESTIGATION_TABLES, PASSENGERS } from '../../shared/content/investigation.ts'
+import { ROUNDS } from '../../shared/content/reading.ts'
 import { WORKSHOP } from '../../shared/content/workshop.ts'
 import { DAILY_FACTOR } from '../../shared/progress.ts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ExercisePlayer } from '../components/ExercisePlayer.tsx'
-import { Lineup } from '../components/Portrait.tsx'
+import { Lineup, Portrait } from '../components/Portrait.tsx'
 import { Text } from '../components/Text.tsx'
 import { TodayAction, TodayBoard } from '../components/Today.tsx'
 import { today, useGame } from '../game.tsx'
@@ -37,6 +39,42 @@ export function ChallengesPage() {
           <a className="button primary" href={`#/defis/enquete/${Math.min(solved + 1, CLUES.length)}`}>{solved === 0 ? 'Ouvrir l’enquête' : solved === CLUES.length ? 'Relire l’enquête' : 'Reprendre l’enquête'}</a>
         </div>
         <Lineup suspects={solved ? CLUES[solved - 1].suspects : PASSENGERS} />
+      </section>
+      <section className="band case-band">
+        <h2>Deux affaires sans mode d’emploi</h2>
+        <p className="lead">Pas d’étapes, pas de consigne : tu fouilles la base comme tu veux, tu écartes les innocents, et tu n’as que deux accusations.</p>
+        <ul className="cases">
+          {CASES.map(({ exercise, teaser }, i) => {
+            const done = stats.done.has(exercise.id)
+            return (
+              <li key={exercise.id}>
+                <h3>{exercise.title}</h3>
+                <p>{teaser}</p>
+                <div className="faces" aria-hidden="true">{PASSENGERS.slice(i * 6, i * 6 + 6).map((name) => <Portrait key={name} name={name} />)}</div>
+                <a className="button on-dark" href={`#/defis/affaire/${i + 1}`} aria-label={`${done ? 'Rouvrir le dossier' : 'Ouvrir le dossier'} : ${exercise.title}`}>{done ? 'Rouvrir le dossier' : 'Ouvrir le dossier'}</a>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+      <section className="band">
+        <h2>Devine le résultat</h2>
+        <p className="lead">Lis la requête et choisis le bon tableau parmi trois. Pas de clavier : parfait sur un téléphone.</p>
+        <ol className="rounds">
+          {ROUNDS.map((round, i) => {
+            const found = round.questions.filter((question) => stats.questions.has(question.id)).length
+            return (
+              <li key={round.title}>
+                <a href={`#/defis/devine/${i + 1}`}>
+                  <b>{round.title}</b>
+                  <span>{round.description}</span>
+                  <span className="meter" aria-hidden="true"><i style={{ width: `${(found / round.questions.length) * 100}%` }} /></span>
+                  <span className="count">{found} sur {round.questions.length}</span>
+                </a>
+              </li>
+            )
+          })}
+        </ol>
       </section>
       <section className="band soft">
         <h2>L’atelier de réparation</h2>

@@ -82,4 +82,13 @@ export const MEMO: { title: string; entries: MemoEntry[] }[] = [
       { keyword: 'CREATE TABLE', description: 'Crée une table avec ses colonnes et ses contraintes.', example: 'CREATE TABLE incidents (id INTEGER PRIMARY KEY, description TEXT NOT NULL);', lesson: 'create-table' },
     ],
   },
+  {
+    title: 'Sous le capot',
+    entries: [
+      { keyword: 'CREATE INDEX', description: 'Accélère les recherches sur une ou plusieurs colonnes.', example: 'CREATE INDEX billets_par_voyageur ON billets (voyageur_id);', lesson: 'index' },
+      { keyword: 'EXPLAIN QUERY PLAN', description: 'Montre comment la base compte s’y prendre. `SCAN` lit tout, `SEARCH` va droit au but.', example: 'EXPLAIN QUERY PLAN SELECT * FROM gares WHERE id = 3;', lesson: 'plan' },
+      { keyword: 'CREATE VIEW', description: 'Donne un nom à une requête, que l’on utilise ensuite comme une table.', example: "CREATE VIEW ter AS SELECT nom, places FROM trains WHERE type = 'TER';\nSELECT * FROM ter;", lesson: 'vues' },
+      { keyword: 'BEGIN, COMMIT, ROLLBACK', description: 'Regroupent des instructions : on valide tout, ou on annule tout.', example: 'BEGIN;\nDELETE FROM billets;\nROLLBACK;\nSELECT COUNT(*) FROM billets;', lesson: 'transactions' },
+    ],
+  },
 ]

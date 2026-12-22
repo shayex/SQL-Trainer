@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { resolveCompletion } from '../shared/content/index.ts'
 import { BADGES, computeStats, currentStreak, earnedBadges, EMPTY_PROGRESS, levelFor, mergeProgress, parseProgress, type Badge, type Completion, type Progress, type Stats } from '../shared/progress.ts'
+import { unlockedBetween } from '../shared/train.ts'
 import { api, ApiError, type Session } from './api.ts'
 import { readJson, writeJson } from './storage.ts'
 
@@ -20,6 +21,8 @@ export interface Reward {
   badges: Badge[]
   /** Titre du nouveau niveau, si on vient d'en changer. */
   levelUp: string | null
+  /** Pièces de train débloquées par ce niveau. */
+  unlocked: string[]
 }
 
 export type AccountState = 'loading' | 'guest' | 'user' | 'unavailable'
@@ -131,7 +134,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const entry = resolveCompletion(completionId)
       const isNew = entry !== null && !before.completions.some((c) => c.id === completionId)
       const addition: Progress = {
-        completions: isNew ? [{ id: completionId, at: new Date().toISOString(), day: entry.day ?? day, ...flags }] : [],
+        completions: isNew ? [{ id: completionId, at: new Date().toISOString(), day: entry.type === 'daily' ? entry.day : day, ...flags }] : [],
         days: [day],
       }
       const after = mergeProgress(before, addition)
@@ -143,10 +146,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const had = earnedBadges(before)
       const has = earnedBadges(after)
       const level = levelFor(xpAfter)
+      const previous = levelFor(xpBefore).number
       return {
         xp: xpAfter - xpBefore,
         badges: BADGES.filter((badge) => has.has(badge.id) && !had.has(badge.id)),
-        levelUp: level.number > levelFor(xpBefore).number ? level.title : null,
+        levelUp: level.number > previous ? level.title : null,
+        unlocked: unlockedBetween(previous, level.number),
       }
     },
     [push, show],

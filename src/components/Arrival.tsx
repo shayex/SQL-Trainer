@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import type { Reward } from '../game.tsx'
 import { reducedMotion } from '../motion.ts'
 import { playPunch, setSound, soundEnabled } from '../sound.ts'
-import { Engine } from './Poster.tsx'
+import { useTrain } from '../train.ts'
 import { Stamp } from './Stamp.tsx'
+import { Engine, paintStyle } from './Train.tsx'
 
 export interface Rail {
   /** Nombre d'arrêts après le départ. */
@@ -16,7 +17,8 @@ export interface Rail {
 const TRAVEL = 1200
 
 /** Le billet de réussite : le train rejoint la gare suivante, l'XP défile, le tampon tombe. */
-export function Arrival({ reward, next, rail, finding }: { reward: Reward; next: { href: string; label: string }; rail: Rail; finding?: string }) {
+export function Arrival({ title = 'Bonne réponse !', reward, next, rail, finding }: { title?: string; reward: Reward; next: { href: string; label: string }; rail: Rail; finding?: string }) {
+  const { train } = useTrain()
   const [position, setPosition] = useState(rail.to - 1)
   const [arrived, setArrived] = useState(false)
   const [xp, setXp] = useState(0)
@@ -60,12 +62,16 @@ export function Arrival({ reward, next, rail, finding }: { reward: Reward; next:
         {Array.from({ length: rail.stops + 1 }, (_, stop) => (
           <i key={stop} className={stop < rail.to || (stop === rail.to && arrived) ? 'reached' : undefined} style={{ left: percent(stop) }} />
         ))}
-        <svg viewBox="0 300 210 68" style={{ left: percent(position) }}><Engine x={0} /></svg>
+        <svg viewBox="-20 256 246 114" style={{ ...paintStyle(train.paint), left: percent(position) }}><Engine kind={train.engine} /></svg>
       </div>
       <div className="ticket-main">
-        <b>Bonne réponse !</b>
+        <b>{title}</b>
         {finding && <p>{finding}</p>}
-        {reward.levelUp && <span>Nouveau niveau : {reward.levelUp}</span>}
+        {reward.levelUp && (
+          <p>
+            <strong>Nouveau niveau : {reward.levelUp}.</strong> Débloqué pour ton train : {reward.unlocked.join(', ')}. <a href="#/train">L’installer</a>
+          </p>
+        )}
         {reward.xp === 0 && <span>Exercice déjà compté, mais l’entraînement paie.</span>}
         <a className="button" href={next.href}>{next.label}</a>
       </div>

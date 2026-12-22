@@ -5,12 +5,14 @@ import { Stamp } from '../components/Stamp.tsx'
 import { TodayAction, TodayBoard } from '../components/Today.tsx'
 import { useGame } from '../game.tsx'
 import { lessonPath } from '../router.ts'
+import { useTrain } from '../train.ts'
 
 const isDone = (lesson: Lesson, done: Set<string>) => lesson.exercises.every((exercise) => done.has(exercise.id))
 
 export function HomePage() {
   const { stats, badges } = useGame()
   const scenery = useScenery()
+  const { train } = useTrain()
   const next = LESSONS.find(({ lesson }) => !isDone(lesson, stats.done))
   const started = stats.network > 0
   // Reprendre au premier exercice restant, sans repasser par un cours déjà entamé.
@@ -19,7 +21,7 @@ export function HomePage() {
   return (
     <>
       <section className={['hero', started && 'compact', scenery.paused && 'paused'].filter(Boolean).join(' ')} data-scene={scenery.current}>
-        <Poster snow={scenery.snow} />
+        <Poster snow={scenery.snow} train={train} />
         <div className="hero-text">
           <h1>{!started ? 'Apprends le SQL, gare après gare' : next ? `Prochain arrêt : ${next.lesson.title.toLowerCase()}` : 'Terminus, tout le réseau est à toi'}</h1>
           <p>
@@ -41,7 +43,7 @@ export function HomePage() {
       <section className="band soft split" aria-labelledby="today-title">
         <div className="stack">
           <h2 id="today-title">Le train du jour</h2>
-          <p className="lead">Un défi par jour, qui compte double. Et pour changer d’air : <a href="#/defis">une enquête à bord et un atelier de réparation</a>.</p>
+          <p className="lead">Un défi par jour, qui compte double. Et pour changer d’air : <a href="#/defis">trois enquêtes, un atelier de réparation et des résultats à deviner</a>.</p>
           <TodayAction />
         </div>
         <TodayBoard />
@@ -49,7 +51,7 @@ export function HomePage() {
 
       <section className="band network" aria-labelledby="network-title">
         <h2 id="network-title">Le réseau</h2>
-        <p className="lead">Huit lignes, de la première requête aux fonctions de fenêtre. Toutes sont ouvertes : pars d’où tu veux.</p>
+        <p className="lead">Neuf lignes, de la première requête aux coulisses de la base. Toutes sont ouvertes : pars d’où tu veux.</p>
         {LINES.map((line) => {
           const total = line.lessons.reduce((sum, lesson) => sum + lesson.exercises.length, 0)
           const finished = line.lessons.reduce((sum, lesson) => sum + lesson.exercises.filter((e) => stats.done.has(e.id)).length, 0)

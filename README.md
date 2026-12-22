@@ -57,12 +57,19 @@ Avec la source « Deploy from a branch », la page reste blanche : Pages publie 
 - **Train du jour** (`daily.ts`) : un défi par date, le même pour tous, à tour de rôle dans la liste. Il compte double. Ajoute les nouveaux défis à la fin, avec un titre de 16 caractères au plus.
 - **Atelier** (`workshop.ts`) : des requêtes en panne. `starter` contient la requête cassée.
 - **Enquête** (`investigation.ts`) : une histoire en six indices, avec sa propre base.
+- **Affaires** (`cases.ts`) : des enquêtes libres, chacune avec sa base, ses indices et un alibi par innocent. Une nouvelle affaire demande aussi un nom de base dans `World` (`types.ts`) et dans `engine.ts`.
+- **Devine le résultat** (`reading.ts`) : une requête et deux requêtes voisines, dont les résultats servent de mauvaises réponses. Les trois tableaux doivent être différents et tenir en 7 lignes.
 - **Aide-mémoire** (`memo.ts`) : la page Mémo et l'onglet du même nom dans chaque exercice.
 - **Requêtes animées** (`shared/animations.ts`) : à placer dans un cours avec `{ animation: 'where' }`.
+- **Carte** (`shared/map.ts`) : elle reconnaît les gares d'un résultat par leur nom, leur ville ou leur numéro. Contours : Natural Earth, domaine public.
+- **Comparaison** (`shared/diff.ts`) : lignes justes, en trop, manquantes ou mal rangées, affichées après une réponse fausse.
+- **Ton train** (`shared/train.ts`) : les pièces et le niveau qui débloque chacune. Le choix reste dans le navigateur.
 
 ## Ajouter un exercice
 
 Ajoute un objet dans `exercises` d'une leçon de `shared/content/line*.ts`, puis lance `npm test`. Les tests vérifient que la solution fonctionne, que son résultat ne dépend pas d'un ordre arbitraire et qu'une réponse écrite en dur est refusée.
+
+Pour un exercice qui modifie la base, `inspect` est la requête qui compare l'état final, et `mismatch` le message affiché s'il n'est pas bon.
 
 Ne renomme pas l'`id` d'un exercice publié : il sert à enregistrer la progression.
 

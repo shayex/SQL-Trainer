@@ -3,15 +3,18 @@ import { before, test } from 'node:test'
 import initSqlJs from 'sql.js'
 import { TABLES } from '../shared/content/database.ts'
 import { ANIMATIONS } from '../shared/animations.ts'
-import { CATALOG, dailyExercise, LESSONS } from '../shared/content/index.ts'
+import { CATALOG, dailyExercise, LESSONS, type World } from '../shared/content/index.ts'
+import { CASES } from '../shared/content/cases.ts'
 import { DAILY } from '../shared/content/daily.ts'
 import { CLUES, INVESTIGATION_TABLES, PASSENGERS } from '../shared/content/investigation.ts'
 import { MEMO } from '../shared/content/memo.ts'
+import { QUESTIONS } from '../shared/content/reading.ts'
+import { STATIONS } from '../shared/content/stations.ts'
 import { WORKSHOP } from '../shared/content/workshop.ts'
 import { compare, Engine } from '../shared/engine.ts'
 
 const ALL = [...CATALOG.values()]
-const datasets = (world?: string) => (world === 'enquete' ? (['enquete'] as const) : (['base', 'variant'] as const))
+const datasets = (world: World = 'reseau') => (world === 'reseau' ? (['base', 'variant'] as const) : [world])
 
 let engine: Engine
 before(async () => {
@@ -19,7 +22,7 @@ before(async () => {
 })
 
 test('les identifiants sont uniques', () => {
-  for (const ids of [LESSONS.map((l) => l.lesson.id), [...LESSONS.flatMap((l) => l.lesson.exercises), ...WORKSHOP, ...DAILY, ...CLUES.map((c) => c.exercise)].map((e) => e.id)]) {
+  for (const ids of [LESSONS.map((l) => l.lesson.id), [...LESSONS.flatMap((l) => l.lesson.exercises), ...WORKSHOP, ...DAILY, ...CLUES.map((c) => c.exercise), ...CASES.map((c) => c.exercise), ...QUESTIONS].map((e) => e.id)]) {
     assert.equal(new Set(ids).size, ids.length)
   }
 })
@@ -68,7 +71,7 @@ test('le résultat figé d’une solution est refusé grâce au second jeu de do
   const literal = (value: unknown) => (value === null ? 'NULL' : typeof value === 'number' ? String(value) : `'${String(value).replaceAll("'", "''")}'`)
   const accepted: string[] = []
   for (const exercise of ALL) {
-    if (exercise.inspect || exercise.world === 'enquete') continue
+    if (exercise.inspect || exercise.world) continue
     const db = engine.open()
     const { columns, values } = db.exec(exercise.solution)[0]
     db.close()
@@ -79,7 +82,7 @@ test('le résultat figé d’une solution est refusé grâce au second jeu de do
 })
 
 test('le schéma affiché correspond à la base', () => {
-  for (const [dataset, tables] of [['base', TABLES], ['enquete', INVESTIGATION_TABLES]] as const) {
+  for (const [dataset, tables] of [['base', TABLES], ['enquete', INVESTIGATION_TABLES], ...CASES.map((c) => [c.exercise.world as Exclude<World, 'reseau'>, c.tables] as const)] as const) {
     const db = engine.open(dataset)
     for (const table of tables) {
       const columns = db.exec(`SELECT name, type FROM pragma_table_info('${table.name}')`)[0].values
@@ -136,4 +139,33 @@ test('requêtes animées : la dernière image montre le vrai résultat', async (
       assert.equal(new Set(frame.rows.map((row) => row.id)).size, frame.rows.length, `${id} : identifiants en double`)
     }
   }
+})
+
+test('affaires : la solution désigne le coupable et lui seul, tous les autres ont un alibi', () => {
+  for (const { exercise, culprit, alibis, hints } of CASES) {
+    const reply = engine.run(exercise.solution, exercise.world)
+    assert.ok(reply.ok)
+    assert.deepEqual(reply.outcome.results[0].rows, [[culprit]], exercise.id)
+    assert.deepEqual([...Object.keys(alibis), culprit].sort(), [...PASSENGERS].sort(), exercise.id)
+    assert.ok(hints.length > 0)
+  }
+})
+
+test('devine le résultat : trois tableaux différents, lisibles d’un coup d’œil', () => {
+  for (const question of QUESTIONS) {
+    const shown = [question.sql, ...question.decoys].map((sql) => {
+      const reply = engine.run(sql)
+      assert.ok(reply.ok, `${question.id} : ${!reply.ok && reply.error}`)
+      const { columns, rows } = reply.outcome.results[0]
+      assert.ok(rows.length > 0 && rows.length <= 7, `${question.id} : ${rows.length} lignes`)
+      return JSON.stringify([columns, rows.map(String).sort()])
+    })
+    assert.equal(new Set(shown).size, 3, question.id)
+  }
+})
+
+test('carte : les gares dessinées sont celles de la base', () => {
+  const db = engine.open()
+  assert.deepEqual(db.exec('SELECT id, nom, ville FROM gares ORDER BY id')[0].values, STATIONS.map((s) => [s.id, s.nom, s.ville]))
+  db.close()
 })
