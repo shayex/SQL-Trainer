@@ -1,0 +1,59 @@
+import { useEffect, useRef } from 'react'
+import { LESSONS } from '../shared/content/index.ts'
+import { Header } from './components/Header.tsx'
+import { AccountPage } from './pages/AccountPage.tsx'
+import { HomePage } from './pages/HomePage.tsx'
+import { LessonPage } from './pages/LessonPage.tsx'
+import { ProfilePage } from './pages/ProfilePage.tsx'
+import { SandboxPage } from './pages/SandboxPage.tsx'
+import { useRoute } from './router.ts'
+
+export function App() {
+  const route = useRoute()
+  const [section, id, step] = route
+  const path = route.join('/')
+  const main = useRef<HTMLElement>(null)
+  const first = useRef(true)
+
+  // Changer de page remonte en haut et prévient les lecteurs d'écran.
+  useEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    window.scrollTo(0, 0)
+    main.current?.focus({ preventScroll: true })
+  }, [path])
+
+  const lesson = section === 'lecon' ? LESSONS.find((entry) => entry.lesson.id === id) : undefined
+  const stepNumber = Number(step ?? 0)
+
+  let page = <HomePage />
+  let title = 'SQL Trainer'
+  if (lesson && Number.isInteger(stepNumber) && stepNumber >= 0 && stepNumber <= lesson.lesson.exercises.length) {
+    page = <LessonPage key={path} line={lesson.line} lesson={lesson.lesson} step={stepNumber} />
+    title = `${stepNumber ? lesson.lesson.exercises[stepNumber - 1].title : lesson.lesson.title} · SQL Trainer`
+  } else if (section === 'voie-libre') {
+    page = <SandboxPage />
+    title = 'Voie libre · SQL Trainer'
+  } else if (section === 'carnet') {
+    page = <ProfilePage />
+    title = 'Mon carnet · SQL Trainer'
+  } else if (section === 'compte') {
+    page = <AccountPage />
+    title = 'Compte · SQL Trainer'
+  }
+
+  useEffect(() => {
+    document.title = title
+  }, [title])
+
+  return (
+    <>
+      <Header section={section ?? ''} />
+      <main ref={main} tabIndex={-1}>
+        {page}
+      </main>
+    </>
+  )
+}

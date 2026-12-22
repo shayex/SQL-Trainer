@@ -1,0 +1,127 @@
+import type { Line } from './types.ts'
+
+export const line6: Line = {
+  id: 'imbriquer',
+  number: 6,
+  title: 'Requêtes imbriquées',
+  color: '#b0256e',
+  description: 'Utiliser une requête à l’intérieur d’une autre.',
+  lessons: [
+    {
+      id: 'sous-requetes',
+      title: 'Une requête dans la requête',
+      summary: 'Sous-requêtes',
+      course: [
+        "Quels trains ont plus de places que la moyenne ? Il faut d'abord connaître la moyenne. Une **sous-requête**, écrite entre parenthèses, la calcule sur place.",
+        { sql: 'SELECT nom, places\nFROM trains\nWHERE places > (SELECT AVG(places) FROM trains);' },
+        "On ne peut pas écrire `WHERE places > AVG(places)` : `WHERE` examine une ligne à la fois, alors que la moyenne porte sur toutes.",
+        { h: 'Une liste de valeurs' },
+        "Quand la sous-requête renvoie plusieurs lignes, on l'utilise avec `IN` ou `NOT IN`.",
+        { sql: "SELECT nom, ville\nFROM gares\nWHERE id IN (\n  SELECT depart_id\n  FROM trajets\n  WHERE jour = '2026-03-03'\n);" },
+        { tip: "Méfie-toi de `NOT IN` si la sous-requête peut renvoyer un `NULL` : le résultat est alors toujours vide." },
+      ],
+      exercises: [
+        {
+          id: 'sous-requetes-1',
+          title: 'Au-dessus de la moyenne',
+          prompt: 'Affiche le `prenom` et le `salaire` des salariés qui gagnent plus que le salaire moyen du `personnel`.',
+          difficulty: 2,
+          hint: 'Compare `salaire` à `(SELECT AVG(salaire) FROM personnel)`.',
+          solution: 'SELECT prenom, salaire\nFROM personnel\nWHERE salaire > (SELECT AVG(salaire) FROM personnel);',
+        },
+        {
+          id: 'sous-requetes-2',
+          title: 'Gares sans arrivée',
+          prompt: 'Affiche le `nom` des gares où aucun trajet n’arrive.',
+          difficulty: 2,
+          hint: 'Utilise `NOT IN` avec la liste des `arrivee_id` de `trajets`.',
+          solution: 'SELECT nom\nFROM gares\nWHERE id NOT IN (SELECT arrivee_id FROM trajets);',
+        },
+      ],
+    },
+    {
+      id: 'exists',
+      title: 'Est-ce que ça existe ?',
+      summary: 'EXISTS et sous-requêtes corrélées',
+      course: [
+        "`EXISTS` est vrai dès que la sous-requête renvoie au moins une ligne. La sous-requête peut utiliser une colonne de la requête extérieure : on dit qu'elle est **corrélée**.",
+        { sql: 'SELECT v.prenom, v.nom\nFROM voyageurs AS v\nWHERE EXISTS (\n  SELECT 1\n  FROM billets AS b\n  WHERE b.voyageur_id = v.id\n    AND b.note = 5\n);' },
+        "Lis-la ainsi : « les voyageurs pour lesquels il existe un billet noté 5 ». Ce que l'on met après le `SELECT` intérieur n'a pas d'importance, d'où le `1`.",
+        "`NOT EXISTS` donne l'inverse et, contrairement à `NOT IN`, il ne se laisse pas piéger par les `NULL`.",
+        { tip: "Avec un `JOIN`, un voyageur ayant trois billets notés 5 apparaîtrait trois fois. Avec `EXISTS`, une seule." },
+      ],
+      exercises: [
+        {
+          id: 'exists-1',
+          title: 'Adeptes de la première',
+          prompt: 'Affiche le `prenom` et le `nom` des voyageurs qui ont **au moins un** billet de classe 1, chacun une seule fois. Utilise `EXISTS`.',
+          difficulty: 2,
+          hint: 'Dans la sous-requête, relie `b.voyageur_id = v.id` et ajoute `b.classe = 1`.',
+          solution: 'SELECT v.prenom, v.nom\nFROM voyageurs AS v\nWHERE EXISTS (\n  SELECT 1 FROM billets AS b\n  WHERE b.voyageur_id = v.id AND b.classe = 1\n);',
+          requires: [{ pattern: /\bEXISTS\b/i, message: 'Le résultat est bon, mais cet exercice demande d’utiliser `EXISTS`.' }],
+        },
+        {
+          id: 'exists-2',
+          title: 'Jamais en retard',
+          prompt: 'Affiche le `nom` des trains qui n’ont **aucun** trajet avec plus de 10 minutes de retard. Un train sans trajet compte aussi.',
+          difficulty: 3,
+          hint: '`WHERE NOT EXISTS (…)` avec, à l’intérieur, `t.train_id = tr.id AND t.retard_min > 10`.',
+          solution: 'SELECT tr.nom\nFROM trains AS tr\nWHERE NOT EXISTS (\n  SELECT 1 FROM trajets AS t\n  WHERE t.train_id = tr.id AND t.retard_min > 10\n);',
+        },
+      ],
+    },
+    {
+      id: 'cte',
+      title: 'Avancer par étapes',
+      summary: 'WITH',
+      course: [
+        "Les sous-requêtes empilées deviennent vite illisibles. `WITH` donne un nom à un résultat intermédiaire, que l'on utilise ensuite comme une table. On parle de **CTE** (common table expression).",
+        { sql: 'WITH recettes AS (\n  SELECT trajet_id, SUM(prix) AS total\n  FROM billets\n  GROUP BY trajet_id\n)\nSELECT trajet_id, total\nFROM recettes\nWHERE total > 200;' },
+        "On peut en définir plusieurs, séparées par des virgules. Chacune peut utiliser les précédentes, et la requête se lit de haut en bas.",
+        { sql: 'WITH depenses AS (\n  SELECT voyageur_id, SUM(prix) AS total\n  FROM billets\n  GROUP BY voyageur_id\n),\nmoyenne AS (\n  SELECT AVG(total) AS valeur FROM depenses\n)\nSELECT d.voyageur_id, d.total\nFROM depenses AS d, moyenne AS m\nWHERE d.total > m.valeur;' },
+        { tip: "Construis une CTE à la fois et teste-la seule avant d'écrire la suite." },
+      ],
+      exercises: [
+        {
+          id: 'cte-1',
+          title: 'Retard moyen par train',
+          prompt: 'Avec un `WITH`, calcule le retard moyen de chaque train, puis affiche le `nom` des trains dont le retard moyen dépasse 15 minutes.',
+          difficulty: 3,
+          hint: 'Dans la CTE, fais `AVG(retard_min)` groupé par `train_id`. Joins-la ensuite à `trains`.',
+          solution: 'WITH retards AS (\n  SELECT train_id, AVG(retard_min) AS moyen\n  FROM trajets\n  GROUP BY train_id\n)\nSELECT tr.nom\nFROM retards AS r\nJOIN trains AS tr ON tr.id = r.train_id\nWHERE r.moyen > 15;',
+          requires: [{ pattern: /^\s*WITH\b/i, message: 'Le résultat est bon, mais cet exercice demande de commencer par `WITH`.' }],
+        },
+      ],
+    },
+    {
+      id: 'ensembles',
+      title: 'Assembler des résultats',
+      summary: 'UNION, INTERSECT et EXCEPT',
+      course: [
+        "Les opérateurs d'ensemble combinent deux requêtes qui ont le **même nombre de colonnes**.",
+        { list: ['`UNION` réunit les deux résultats et retire les doublons', '`UNION ALL` les met bout à bout, doublons compris', '`INTERSECT` garde ce qui est dans les deux', '`EXCEPT` garde ce qui est dans le premier et pas dans le second'] },
+        { sql: 'SELECT ville FROM voyageurs\nINTERSECT\nSELECT ville FROM gares;' },
+        "Un `ORDER BY` se place une seule fois, tout à la fin, et s'applique au résultat complet.",
+        { tip: "`UNION ALL` est plus rapide que `UNION`, car la base n'a pas à chercher les doublons. Préfère-le quand tu sais qu'il n'y en a pas." },
+      ],
+      exercises: [
+        {
+          id: 'ensembles-1',
+          title: 'L’annuaire complet',
+          prompt: 'Réunis dans un seul résultat le `prenom` et le `nom` de tous les voyageurs **et** de tout le personnel.',
+          difficulty: 1,
+          hint: 'Deux `SELECT prenom, nom` reliés par `UNION`.',
+          solution: 'SELECT prenom, nom FROM voyageurs\nUNION\nSELECT prenom, nom FROM personnel;',
+        },
+        {
+          id: 'ensembles-2',
+          title: 'Villes à conquérir',
+          prompt: 'Affiche les villes qui ont une gare mais **aucun** voyageur inscrit.',
+          difficulty: 2,
+          hint: "Les villes de `gares`, moins (`EXCEPT`) celles de `voyageurs`.",
+          solution: 'SELECT ville FROM gares\nEXCEPT\nSELECT ville FROM voyageurs;',
+        },
+      ],
+    },
+  ],
+}
