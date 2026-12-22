@@ -1,3 +1,4 @@
+import type { World } from '../../shared/content/index.ts'
 import type { CheckReply, RunReply } from '../../shared/engine.ts'
 import type { Job, JobReply, WorkerMessage } from './worker.ts'
 import SqlWorker from './worker.ts?worker'
@@ -19,8 +20,8 @@ class SqlClient {
     this.start().catch(() => {})
   }
 
-  run(sql: string) {
-    return this.send({ type: 'run', sql }) as Promise<RunReply>
+  run(sql: string, world?: World) {
+    return this.send({ type: 'run', sql, world }) as Promise<RunReply>
   }
   sandbox(sql: string) {
     return this.send({ type: 'sandbox', sql }) as Promise<RunReply>

@@ -1,6 +1,9 @@
 import type { Database, SqlJsStatic, SqlValue } from 'sql.js'
 import { BASE_SQL, VARIANT_SQL } from './content/database.ts'
-import type { Exercise } from './content/types.ts'
+import { INVESTIGATION_SQL } from './content/investigation.ts'
+import { CASES } from './content/cases.ts'
+import type { Exercise, World } from './content/types.ts'
+import { diffResults, rowKey, type Diff } from './diff.ts'
 
 export interface ResultSet {
   columns: string[]
@@ -19,37 +22,56 @@ export type RunReply = { ok: true; outcome: RunOutcome } | { ok: false; error: s
 
 export type CheckReply =
   | { status: 'correct'; outcome: RunOutcome }
-  | { status: 'wrong'; message: string; outcome: RunOutcome; expected?: ResultSet }
+  | { status: 'wrong'; message: string; outcome: RunOutcome; expected?: ResultSet; diff?: Diff }
   | { status: 'error'; message: string }
 
 const MAX_ROWS = 2000
 
+type Dataset = 'base' | 'variant' | Exclude<World, 'reseau'>
+
+/** Le premier jeu de données est celui que voit l'élève. */
+const DATASETS: Record<World, Dataset[]> = { reseau: ['base', 'variant'], enquete: ['enquete'], controleur: ['controleur'], sabotage: ['sabotage'] }
+
+const setupOf = (world: World) => CASES.find((entry) => entry.exercise.world === world)!.setup
+
+const SETUP: Record<Dataset, () => string> = {
+  base: () => BASE_SQL,
+  variant: () => BASE_SQL + VARIANT_SQL,
+  enquete: () => INVESTIGATION_SQL,
+  controleur: () => setupOf('controleur'),
+  sabotage: () => setupOf('sabotage'),
+}
+
 export class Engine {
   private readonly SQL: SqlJsStatic
-  private readonly images: { base: Uint8Array; variant: Uint8Array }
+  /** Bases prêtes à copier, construites à la première demande. */
+  private readonly images = new Map<Dataset, Uint8Array>()
   private sandbox: Database | null = null
 
   constructor(SQL: SqlJsStatic) {
     this.SQL = SQL
-    const build = (sql: string) => {
-      const db = new SQL.Database()
-      db.exec(sql)
-      const image = db.export()
-      db.close()
-      return image
-    }
-    this.images = { base: build(BASE_SQL), variant: build(BASE_SQL + VARIANT_SQL) }
   }
 
-  open(dataset: 'base' | 'variant' = 'base'): Database {
-    const db = new this.SQL.Database(this.images[dataset])
+  private image(dataset: Dataset): Uint8Array {
+    const known = this.images.get(dataset)
+    if (known) return known
+    const db = new this.SQL.Database()
+    db.exec(SETUP[dataset]())
+    const image = db.export()
+    db.close()
+    this.images.set(dataset, image)
+    return image
+  }
+
+  open(dataset: Dataset = 'base'): Database {
+    const db = new this.SQL.Database(this.image(dataset))
     db.run('PRAGMA foreign_keys = ON')
     return db
   }
 
   /** Exécute sur une base neuve. */
-  run(sql: string): RunReply {
-    return this.withDb('base', (db) => attempt(db, sql))
+  run(sql: string, world: World = 'reseau'): RunReply {
+    return this.withDb(DATASETS[world][0], (db) => attempt(db, sql))
   }
 
   /** Exécute dans le bac à sable, dont la base survit d'une requête à l'autre. */
@@ -64,18 +86,19 @@ export class Engine {
   }
 
   check(sql: string, exercise: Exercise): CheckReply {
-    const first = this.run(sql)
+    const datasets = DATASETS[exercise.world ?? 'reseau']
+    const first = this.run(sql, exercise.world)
     if (!first.ok) return { status: 'error', message: first.error }
     const outcome = first.outcome
 
-    for (const dataset of ['base', 'variant'] as const) {
+    for (const dataset of datasets) {
       const expected = this.answer(dataset, exercise.solution, exercise)
       const actual = this.answer(dataset, sql, exercise)
       const hidden = dataset === 'variant'
       if (!expected.ok) throw new Error(`Solution invalide pour ${exercise.id} : ${expected.error}`)
       if (!actual.ok) {
         // L'inspection échoue quand la table demandée n'existe pas ou n'a pas les bonnes colonnes.
-        return { status: 'wrong', message: `Ce n’est pas encore l’état attendu. ${actual.error}`, outcome }
+        return { status: 'wrong', message: exercise.mismatch ?? `Ce n’est pas encore l’état attendu. ${actual.error}`, outcome }
       }
       if (!actual.result) {
         return {
@@ -92,7 +115,7 @@ export class Engine {
             ? 'Le résultat est bon sur ces données, mais pas sur un autre jeu de données. Vérifie ta condition et évite les valeurs écrites en dur.'
             : problem,
           outcome,
-          expected: hidden || exercise.inspect ? undefined : expected.result!,
+          ...(!hidden && !exercise.inspect && { expected: expected.result!, diff: diffResults(actual.result, expected.result!, exercise.ordered) }),
         }
       }
     }
@@ -104,7 +127,7 @@ export class Engine {
     return { status: 'correct', outcome }
   }
 
-  private answer(dataset: 'base' | 'variant', sql: string, exercise: Exercise): { ok: true; result?: ResultSet } | { ok: false; error: string } {
+  private answer(dataset: Dataset, sql: string, exercise: Exercise): { ok: true; result?: ResultSet } | { ok: false; error: string } {
     return this.withDb(dataset, (db) => {
       const reply = attempt(db, sql)
       if (!reply.ok) return reply
@@ -114,7 +137,7 @@ export class Engine {
     })
   }
 
-  private withDb<T>(dataset: 'base' | 'variant', use: (db: Database) => T): T {
+  private withDb<T>(dataset: Dataset, use: (db: Database) => T): T {
     const db = this.open(dataset)
     try {
       return use(db)
@@ -135,7 +158,8 @@ function attempt(db: Database, sql: string): RunReply {
 function execute(db: Database, sql: string): RunOutcome {
   const results: ResultSet[] = []
   const changes = () => Number(db.exec('SELECT total_changes()')[0].values[0][0])
-  const before = changes()
+  let before = changes()
+  let begun = before
   for (const statement of db.iterateStatements(sql)) {
     const columns = statement.getColumnNames()
     const rows: SqlValue[][] = []
@@ -148,15 +172,20 @@ function execute(db: Database, sql: string): RunOutcome {
       rows.push(statement.get())
     }
     if (columns.length > 0) results.push({ columns, rows, truncated })
+    // SQLite continue de compter les lignes modifiées puis annulées : on les retire.
+    const code = stripComments(statement.getSQL()).trim()
+    if (/^begin\b/i.test(code)) begun = changes()
+    else if (/^rollback\b/i.test(code) && !/\bto\b/i.test(code)) before += changes() - begun
   }
   return { results, modified: changes() - before }
 }
 
 /** Renvoie null si les résultats concordent, sinon une explication pour l'élève. */
-export function compare(actual: ResultSet, expected: ResultSet, exercise: Pick<Exercise, 'ordered' | 'named' | 'inspect'>): string | null {
+export function compare(actual: ResultSet, expected: ResultSet, exercise: Pick<Exercise, 'ordered' | 'named' | 'inspect' | 'mismatch'>): string | null {
   const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`
 
   if (exercise.inspect) {
+    if (exercise.mismatch) return sameRows(actual.rows, expected.rows, false) ? null : exercise.mismatch
     if (actual.rows.length !== expected.rows.length) {
       return `Après ta requête, la table contient ${plural(actual.rows.length, 'ligne')}, on en attend ${expected.rows.length}.`
     }
@@ -188,21 +217,13 @@ export function compare(actual: ResultSet, expected: ResultSet, exercise: Pick<E
 
 function sameRows(a: SqlValue[][], b: SqlValue[][], ordered: boolean): boolean {
   if (a.length !== b.length) return false
-  const keys = (rows: SqlValue[][]) => rows.map((row) => JSON.stringify(row.map(normalize)))
-  const left = keys(a)
-  const right = keys(b)
+  const left = a.map(rowKey)
+  const right = b.map(rowKey)
   if (!ordered) {
     left.sort()
     right.sort()
   }
   return left.every((key, i) => key === right[i])
-}
-
-/** Les écarts d'arrondi entre deux calculs équivalents ne doivent pas compter. */
-function normalize(value: SqlValue): unknown {
-  if (typeof value === 'number') return Number(value.toPrecision(10))
-  if (value instanceof Uint8Array) return Array.from(value)
-  return value
 }
 
 export function stripComments(sql: string): string {
@@ -225,6 +246,10 @@ export function explainError(message: string): string {
     [/^UNIQUE constraint failed: (.+)$/, (name) => `Cette valeur existe déjà dans \`${name}\`, qui doit rester unique.`],
     [/^NOT NULL constraint failed: (.+)$/, (name) => `La colonne \`${name}\` est obligatoire : donne-lui une valeur.`],
     [/^FOREIGN KEY constraint failed$/, () => 'Une clé étrangère bloque l’opération : la ligne visée est utilisée par une autre table, ou la référence n’existe pas.'],
+    [/^index (.+) already exists$/, (name) => `L’index \`${name}\` existe déjà.`],
+    [/^no such index: (.+)$/, (name) => `L’index \`${name}\` n’existe pas.`],
+    [/^cannot start a transaction within a transaction$/, () => 'Une transaction est déjà ouverte. Termine-la avec `COMMIT` ou `ROLLBACK` avant d’en ouvrir une autre.'],
+    [/^cannot (?:commit|rollback) - no transaction is active$/, () => 'Aucune transaction n’est ouverte. Il manque sûrement `BEGIN` au début.'],
     [/^table (.+) already exists$/, (name) => `La table \`${name}\` existe déjà.`],
     [/^table (.+) has (\d+) columns but (\d+) values were supplied$/, (name, a, b) => `La table \`${name}\` a ${a} colonnes, mais tu donnes ${b} valeurs.`],
     [/^(\d+) values for (\d+) columns$/, (a, b) => `Tu donnes ${a} valeurs pour ${b} colonnes.`],

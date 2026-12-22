@@ -2,8 +2,10 @@ import { useGame } from '../game.tsx'
 
 const NAV = [
   { section: '', href: '#/', label: 'Réseau' },
+  { section: 'defis', href: '#/defis', label: 'Défis' },
   { section: 'voie-libre', href: '#/voie-libre', label: 'Voie libre' },
-  { section: 'carnet', href: '#/carnet', label: 'Mon carnet' },
+  { section: 'memo', href: '#/memo', label: 'Mémo' },
+  { section: 'carnet', href: '#/carnet', label: 'Carnet' },
 ]
 
 export function Header({ section }: { section: string }) {
@@ -28,7 +30,7 @@ export function Header({ section }: { section: string }) {
           <span className="meter"><i style={{ width: `${level.ratio * 100}%` }} /></span>
           <span>{stats.xp} XP</span>
         </a>
-        {account !== 'loading' && (
+        {(account === 'guest' || account === 'user') && (
           <a className="account" href="#/compte" aria-current={section === 'compte' ? 'page' : undefined}>
             {username ?? 'Se connecter'}
           </a>

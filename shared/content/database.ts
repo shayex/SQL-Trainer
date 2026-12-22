@@ -218,7 +218,8 @@ INSERT INTO trajets VALUES
 (27,11,2,8,'2026-03-05','10:05',129,390,17),
 (28,12,16,9,'2026-03-03','09:15',52,160,22),
 (29,4,13,3,'2026-03-06','15:45',178,330,NULL),
-(30,2,2,6,'2026-03-04','14:25',265,790,8);
+(30,2,2,6,'2026-03-04','14:25',265,790,8),
+(31,6,8,10,'2026-03-06','18:20',76,110,NULL);
 UPDATE trajets SET retard_min = 44 WHERE id = 24;
 UPDATE trajets SET retard_min = 19 WHERE id = 8;
 UPDATE trajets SET retard_min = NULL WHERE id = 20;

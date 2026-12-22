@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { EXERCISES, LINES } from '../shared/content/index.ts'
+import { QUESTIONS } from '../shared/content/reading.ts'
+import { PAINTS, ENGINES, COACHES, parseTrain, unlockedBetween } from '../shared/train.ts'
+import { dailyCompletionId, EXERCISES, LASTING, LINES } from '../shared/content/index.ts'
 import { BADGES, computeStats, currentStreak, earnedBadges, LEVELS, levelFor, mergeProgress, parseProgress, xpFor, type Completion } from '../shared/progress.ts'
 
 const done = (id: string, extra: Partial<Completion> = {}): Completion => ({
@@ -15,7 +17,7 @@ test('XP : bonus du premier coup, moitié si la solution a été vue', () => {
 })
 
 test('le dernier niveau est accessible sans aucun bonus du premier coup', () => {
-  const { xp } = computeStats({ completions: EXERCISES.map((e) => done(e.exercise.id)), days: [] })
+  const { xp } = computeStats({ completions: [...LASTING.keys()].map((id) => done(id)), days: [] })
   assert.ok(xp >= LEVELS.at(-1)!.xp, `${xp} XP au maximum sans bonus`)
   assert.equal(levelFor(xp).ratio, 1)
 })
@@ -31,7 +33,8 @@ test('terminer une ligne donne son badge et son bonus', () => {
 
 test('tous les badges peuvent être obtenus', () => {
   const days = Array.from({ length: 7 }, (_, i) => `2026-03-0${i + 1}`)
-  const progress = { completions: EXERCISES.map((e) => done(e.exercise.id, { firstTry: true })), days }
+  const daily = Array.from({ length: 10 }, (_, i) => `2026-03-${10 + i}`).map((day) => done(dailyCompletionId(day), { day }))
+  const progress = { completions: [...[...LASTING.keys()].map((id) => done(id, { firstTry: true })), ...QUESTIONS.map((q) => done(q.id)), ...daily], days }
   assert.equal(earnedBadges(progress).size, BADGES.length)
 })
 
@@ -62,4 +65,47 @@ test('les données invalides sont ignorées', () => {
   assert.deepEqual(progress.completions.map((c) => c.id), ['select-1'])
   assert.deepEqual(progress.days, ['2026-03-02'])
   assert.deepEqual(parseProgress('n’importe quoi'), { completions: [], days: [] })
+})
+
+test('train du jour : XP doublée, une seule fois par jour, sans compter comme exercice du réseau', () => {
+  const day = '2026-03-02'
+  const id = dailyCompletionId(day)
+  const other = id.endsWith('jour-soir') ? `jour:${day}:jour-notes` : `jour:${day}:jour-soir`
+  const once = computeStats({ completions: [done(id)], days: [] })
+  assert.ok([20, 40, 60].includes(once.xp))
+  assert.equal(once.done.size, 0)
+  assert.deepEqual([...once.daily], [day])
+  assert.equal(computeStats({ completions: [done(id), done(other)], days: [] }).xp, once.xp)
+})
+
+test('un défi du jour mal formé est refusé', () => {
+  const now = new Date('2026-03-10T12:00:00Z')
+  const ids = ['jour:2026-03-02:jour-soir', 'jour:2026-03-05:jour-soir', 'jour:2026-03-02:select-1', 'jour-soir']
+  const progress = parseProgress({ completions: ids.map((id) => done(id)) }, now)
+  assert.deepEqual(progress.completions.map((c) => c.id), ['jour:2026-03-02:jour-soir'], 'le jour doit concorder et l’exercice venir de la liste des défis')
+})
+
+test('l’atelier et l’enquête ne changent pas les badges de lignes', () => {
+  const progress = { completions: EXERCISES.map((e) => done(e.exercise.id)), days: [] }
+  assert.ok(earnedBadges(progress).has('tout'))
+  assert.equal(computeStats(progress).network, EXERCISES.length)
+})
+
+test('devine le résultat : un peu d’XP, sans compter comme exercice', () => {
+  const stats = computeStats({ completions: [done(QUESTIONS[0].id, { firstTry: true }), done(QUESTIONS[1].id)], days: [] })
+  assert.equal(stats.xp, 7)
+  assert.equal(stats.questions.size, 2)
+  assert.equal(stats.done.size + stats.perfect + stats.bestDay, 0)
+})
+
+test('train : chaque niveau débloque quelque chose, et rien n’est hors d’atteinte', () => {
+  for (let level = 2; level <= LEVELS.length; level++) assert.ok(unlockedBetween(level - 1, level).length > 0, `niveau ${level}`)
+  for (const part of [...PAINTS, ...ENGINES, ...COACHES]) assert.ok(part.level <= LEVELS.length)
+  assert.deepEqual(unlockedBetween(1, 2), ['couleur pétrole', 'voiture-bar'])
+})
+
+test('train : une pièce verrouillée ou inconnue revient à la première', () => {
+  const saved = { paint: 'noir', engine: 'vapeur', coach: 'soucoupe', name: 'x'.repeat(50) }
+  assert.deepEqual([parseTrain(saved, 5)].map((t) => [t.paint.id, t.engine, t.coach, t.name.length]), [['rouge', 'vapeur', 'voyageurs', 22]])
+  assert.equal(parseTrain(null, 9).engine, 'rapide')
 })
