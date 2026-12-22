@@ -4,6 +4,11 @@ name: Publier sur GitHub Pages
 on:
   push:
     branches: [claude/amazing-wright-tk2u88]
+  # Si Pages est réglé sur « Deploy from a branch », GitHub publie aussi le code source brut, donc une page blanche.
+  # On repasse derrière. Inutile, mais sans effet, une fois la source réglée sur « GitHub Actions ».
+  workflow_run:
+    workflows: [pages build and deployment]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
